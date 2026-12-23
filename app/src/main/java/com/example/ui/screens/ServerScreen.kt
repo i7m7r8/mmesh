@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.i7m7r8.snimesh.R
 import io.github.i7m7r8.snimesh.domain.model.PortForwardState
 import io.github.i7m7r8.snimesh.domain.model.PortMappingPhase
+import io.github.i7m7r8.snimesh.domain.model.WorldwidePath
 import io.github.i7m7r8.snimesh.domain.model.ServerPhase
 import io.github.i7m7r8.snimesh.service.SniMeshVpnService
 import io.github.i7m7r8.snimesh.ui.SniMeshViewModel
@@ -109,6 +110,8 @@ fun ServerScreen(
         pfState.externalIpUpnp,
         pfState.lanIp,
         pfState.mappedExternalPort,
+        pfState.globalIpv6,
+        pfState.isCgnat,
         certInfo?.sha256Hex,
         settings.serverAllowExitTraffic,
         useMeshInviteFormat
@@ -318,6 +321,21 @@ fun ServerScreen(
                         }
                     )
                     InfoKvRow(
+                        stringResource(R.string.server_ipv6),
+                        displayPf.globalIpv6.ifBlank { stringResource(R.string.status_none) }
+                    )
+                    InfoKvRow(
+                        stringResource(R.string.server_worldwide_path),
+                        stringResource(
+                            when (displayPf.worldwidePath) {
+                                WorldwidePath.IPV6_DIRECT -> R.string.server_path_ipv6
+                                WorldwidePath.IPV4_FORWARDED -> R.string.server_path_ipv4_forwarded
+                                WorldwidePath.IPV4_PUBLIC_UNVERIFIED -> R.string.server_path_ipv4_unverified
+                                WorldwidePath.LAN_ONLY -> R.string.server_path_lan_only
+                            }
+                        )
+                    )
+                    InfoKvRow(
                         stringResource(R.string.server_forwarded_port),
                         displayPf.mappedExternalPort?.toString() ?: stringResource(R.string.status_none)
                     )
@@ -338,7 +356,7 @@ fun ServerScreen(
                         }
                     )
 
-                    if (displayPf.isCgnat || displayPf.phase == PortMappingPhase.CGNAT_DETECTED) {
+                    if ((displayPf.isCgnat || displayPf.phase == PortMappingPhase.CGNAT_DETECTED) && displayPf.worldwidePath == WorldwidePath.LAN_ONLY) {
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -674,6 +692,8 @@ private fun InfoKvRow(label: String, value: String) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
             color = MaterialTheme.colorScheme.onSurface
         )

@@ -35,18 +35,20 @@ class PortForwardManager(private val context: Context) {
     private var activeProtocol: String? = null
 
     private val _state = MutableStateFlow(
-        PortForwardState(lanIp = NetworkInfoProvider.getLocalIpv4Address())
+        PortForwardState(lanIp = NetworkInfoProvider.getLocalIpv4Address(), globalIpv6 = NetworkInfoProvider.getGlobalIpv6Address())
     )
     val state: StateFlow<PortForwardState> = _state.asStateFlow()
 
     suspend fun refreshNetworkAndStun() {
         val lanIp = NetworkInfoProvider.getLocalIpv4Address()
-        _state.update { it.copy(lanIp = lanIp) }
-        val stunIp = StunClient.discoverExternalIp()
+        val globalIpv6 = NetworkInfoProvider.getGlobalIpv6Address()
+        _state.update { it.copy(lanIp = lanIp, globalIpv6 = globalIpv6) }
+        val stunIps = StunClient.discoverExternalIps()
+        val stunIp = stunIps.firstOrNull()
         val gw = upnp.discoverGateway()
         val upnpIp = gw?.let { upnp.getExternalIp(it) }
         val bestExt = stunIp ?: upnpIp
-        val cgnat = isCgnatSituation(upnpIp, stunIp)
+        val cgnat = isCgnatSituation(upnpIp, stunIp) || stunIps.size > 1
         _state.update { current ->
             current.copy(
                 lanIp = lanIp,
@@ -80,7 +82,8 @@ class PortForwardManager(private val context: Context) {
             )
         }
 
-        val stunIp = StunClient.discoverExternalIp()
+        val stunIps = StunClient.discoverExternalIps()
+        val stunIp = stunIps.firstOrNull()
         var mapped = false
         var upnpIp: String? = null
         var lastReason = "No UPnP/NAT-PMP/PCP gateway responded"
@@ -146,7 +149,7 @@ class PortForwardManager(private val context: Context) {
             }
         }
 
-        val cgnat = isCgnatSituation(upnpIp, stunIp)
+        val cgnat = isCgnatSituation(upnpIp, stunIp) || stunIps.size > 1
         val leaseExpiry = if (mapped) System.currentTimeMillis() + LEASE_SECONDS * 1000L else null
         val phase = when {
             cgnat -> PortMappingPhase.CGNAT_DETECTED
@@ -157,6 +160,7 @@ class PortForwardManager(private val context: Context) {
             it.copy(
                 phase = phase,
                 lanIp = lanIp,
+                globalIpv6 = NetworkInfoProvider.getGlobalIpv6Address(),
                 externalIpUpnp = upnpIp ?: it.externalIpUpnp,
                 externalIpStun = stunIp ?: it.externalIpStun,
                 mappedExternalPort = if (mapped) activeExternalPort else null,
@@ -190,15 +194,17 @@ class PortForwardManager(private val context: Context) {
         externalIpJob?.cancel()
         externalIpJob = scope.launch {
             while (isActive) {
-                val known = _state.value.bestExternalIp != null
+                val known = _state.value.bestExternalIp != null || _state.value.globalIpv6.isNotBlank()
                 delay(if (known) 600_000L else 20_000L)
-                val stunIp = StunClient.discoverExternalIp()
+                val stunIps = StunClient.discoverExternalIps()
+                val stunIp = stunIps.firstOrNull()
                 val gw = activeGateway ?: upnp.discoverGateway()
                 val upnpIp = gw?.let { upnp.getExternalIp(it) }
                 if (stunIp == null && upnpIp == null) continue
-                val cgnat = isCgnatSituation(upnpIp, stunIp)
+                val cgnat = isCgnatSituation(upnpIp, stunIp) || stunIps.size > 1
                 _state.update { current ->
                     current.copy(
+                        globalIpv6 = NetworkInfoProvider.getGlobalIpv6Address(),
                         externalIpStun = stunIp ?: current.externalIpStun,
                         externalIpUpnp = upnpIp ?: current.externalIpUpnp,
                         isCgnat = cgnat,

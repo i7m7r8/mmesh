@@ -352,7 +352,7 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
         // Never share 0.0.0.0/private WAN placeholders: usable public IP
         // if we have one, otherwise the LAN IP so same-WiFi clients
         // (and same-phone Throne/v2rayNG tests) can still connect.
-        val ip = pf.bestExternalIp ?: pf.lanIp
+        val ip = pf.shareHost
         val pw = _serverPassword.value.ifBlank {
             runCatching { secureStorage.getOrCreateServerPassword() }.getOrDefault("").also {
                 if (it.isNotBlank()) _serverPassword.value = it
@@ -363,11 +363,16 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
         return TrojanLinkCodec.encodeServerLink(
             password = pw,
             host = ip,
-            port = pf.mappedExternalPort ?: s.serverPort,
+            port = pf.sharePort(s.serverPort),
             sni = s.serverShareSni.ifBlank { "www.cloudflare.com" },
             allowInsecure = pin.isBlank(),
             certSha256 = pin,
-            label = "SniMesh",
+            label = when (pf.worldwidePath) {
+                io.github.i7m7r8.snimesh.domain.model.WorldwidePath.IPV6_DIRECT -> "SniMesh-IPv6"
+                io.github.i7m7r8.snimesh.domain.model.WorldwidePath.IPV4_FORWARDED -> "SniMesh-IPv4"
+                io.github.i7m7r8.snimesh.domain.model.WorldwidePath.IPV4_PUBLIC_UNVERIFIED -> "SniMesh-IPv4"
+                io.github.i7m7r8.snimesh.domain.model.WorldwidePath.LAN_ONLY -> "SniMesh-LAN-only"
+            },
             meshVirtualIp = if (includeMeshMetadata) s.myVirtualIp else null,
             isExitNode = includeMeshMetadata && s.serverAllowExitTraffic,
             includeMeshMetadata = includeMeshMetadata

@@ -133,6 +133,8 @@ data class TunnelRuntimeState(
     val lastError: String? = null
 )
 
+enum class WorldwidePath { IPV6_DIRECT, IPV4_FORWARDED, IPV4_PUBLIC_UNVERIFIED, LAN_ONLY }
+
 data class PortForwardState(
     val phase: PortMappingPhase = PortMappingPhase.IDLE,
     val lanIp: String = "",
@@ -145,8 +147,45 @@ data class PortForwardState(
     val lastReachabilityOk: Boolean? = null,
     val lastReachabilityMs: Long? = null,
     val lastReachabilityError: String? = null,
-    val leaseExpiresAtMs: Long? = null
+    val leaseExpiresAtMs: Long? = null,
+    val globalIpv6: String = ""
 ) {
+    /**
+     * Which worldwide path is actually available right now. Never claim
+     * worldwide on a LAN-only/CGNAT link.
+     */
+    val worldwidePath: WorldwidePath
+        get() = when {
+            globalIpv6.isNotBlank() -> WorldwidePath.IPV6_DIRECT
+            !isCgnat && mappedExternalPort != null && bestExternalIp != null ->
+                WorldwidePath.IPV4_FORWARDED
+            !isCgnat && bestExternalIp != null -> WorldwidePath.IPV4_PUBLIC_UNVERIFIED
+            else -> WorldwidePath.LAN_ONLY
+        }
+
+    /**
+     * Host that may go in the share link. Under CGNAT the STUN address
+     * (e.g. a rotating 103.234.202.x pool egress) looks public but is
+     * NOT reachable inbound — sharing it is exactly the Throne/v2rayNG
+     * "connection refused/timeout" bug. Prefer global IPv6 (true direct
+     * worldwide), then verified forwarded IPv4, then LAN for same-WiFi.
+     */
+    val shareHost: String
+        get() = when (worldwidePath) {
+            WorldwidePath.IPV6_DIRECT -> globalIpv6
+            WorldwidePath.IPV4_FORWARDED, WorldwidePath.IPV4_PUBLIC_UNVERIFIED ->
+                bestExternalIp ?: lanIp
+            WorldwidePath.LAN_ONLY -> lanIp
+        }
+
+    /** Mapped port only applies to the forwarded-IPv4 path. */
+    fun sharePort(serverPort: Int): Int =
+        if (worldwidePath == WorldwidePath.IPV4_FORWARDED) {
+            mappedExternalPort ?: serverPort
+        } else {
+            serverPort
+        }
+
     /**
      * Only a publicly routable IPv4 counts. A router with no WAN address
      * reports 0.0.0.0 via UPnP; sharing that as the server host makes

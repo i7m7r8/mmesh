@@ -119,6 +119,12 @@
     <string name="server_mapping_success">সক্রিয় (%1$s)</string>
     <string name="server_mapping_failed">ব্যর্থ: %1$s</string>
     <string name="server_mapping_cgnat">CGNAT সনাক্ত হয়েছে</string>
+    <string name="server_ipv6">Global IPv6</string>
+    <string name="server_worldwide_path">Worldwide path</string>
+    <string name="server_path_ipv6">IPv6 direct — worldwide, port forwarding লাগবে না</string>
+    <string name="server_path_ipv4_forwarded">IPv4 forwarded — worldwide</string>
+    <string name="server_path_ipv4_unverified">Public IPv4 (forwarding unverified)</string>
+    <string name="server_path_lan_only">শুধু LAN — CGNAT inbound আটকায়; router/ISP-তে IPv6 চালু করুন বা relay peer ব্যবহার করুন</string>
     <string name="server_cgnat_warning">এই নেটওয়ার্কে ইনবাউন্ড সংযোগ কাজ করবে না কারণ আপনার এক্সটার্নাল IP প্রাইভেট অথবা CGNAT-এর পেছনে। পাবলিক IPv4 থাকলে রাউটারে ম্যানুয়ালি TCP পোর্ট %1$d ফরওয়ার্ড করুন %2$s:%1$d-এ।</string>
     <string name="server_manual_forward_guide">ম্যানুয়াল রাউটার নিয়ম: TCP | বাহ্যিক %1$d -> অভ্যন্তরীণ %2$s:%1$d</string>
     <string name="server_test_reachability">রিচেবিলিটি পরীক্ষা</string>

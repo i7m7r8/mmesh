@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import io.github.i7m7r8.snimesh.domain.model.InstalledAppInfo
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Collections
@@ -37,6 +38,57 @@ object NetworkInfoProvider {
         } catch (_: Exception) {
             ""
         }
+    }
+
+    /**
+     * Global unicast IPv6 assigned to this device, if any. Many ISPs that
+     * put IPv4 behind CGNAT still delegate real IPv6 (SLAAC/DHCPv6-PD via
+     * the router, or native on mobile data) — that address is directly
+     * reachable worldwide with no port forwarding at all, which makes it
+     * the strongest no-VPS path. ULA/link-local/documentation/loopback
+     * are rejected; only 2000::/3 global unicast (minus 2001:db8::/32)
+     * counts.
+     */
+    fun getGlobalIpv6Address(): String {
+        return try {
+            val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
+            val candidates = mutableListOf<Pair<Int, String>>()
+            for (iface in interfaces) {
+                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+                val name = iface.name.lowercase()
+                if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy")) continue
+                val priority = when {
+                    name.startsWith("wlan") -> 1
+                    name.startsWith("eth") -> 2
+                    name.startsWith("en") -> 3
+                    name.startsWith("rmnet") || name.startsWith("ccmni") -> 4
+                    else -> 5
+                }
+                for (addr in Collections.list(iface.inetAddresses)) {
+                    if (addr is Inet6Address && isGlobalIpv6(addr)) {
+                        // Strip any zone id (%wlan0) — unusable in a share link.
+                        val host = addr.hostAddress?.substringBefore('%') ?: continue
+                        candidates.add(priority to host)
+                    }
+                }
+            }
+            candidates.minByOrNull { it.first }?.second.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun isGlobalIpv6(addr: Inet6Address): Boolean {
+        if (addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isSiteLocalAddress ||
+            addr.isMulticastAddress || addr.isAnyLocalAddress
+        ) return false
+        val b = addr.address.map { it.toInt() and 0xFF }
+        if (b.size != 16) return false
+        if ((b[0] and 0xE0) != 0x20) return false            // only 2000::/3 global unicast
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8) return false // 2001:db8::/32 doc
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00) return false // 2001::/32 Teredo
+        if (b[0] == 0x20 && b[1] == 0x02) return false       // 2002::/16 6to4
+        return true
     }
 
     fun getGatewayIpv4Address(context: Context): String? {

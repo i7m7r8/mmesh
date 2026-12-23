@@ -119,6 +119,12 @@
     <string name="server_mapping_success">Active (%1$s)</string>
     <string name="server_mapping_failed">Failed: %1$s</string>
     <string name="server_mapping_cgnat">CGNAT Detected</string>
+    <string name="server_ipv6">Global IPv6</string>
+    <string name="server_worldwide_path">Worldwide path</string>
+    <string name="server_path_ipv6">IPv6 direct — worldwide, no port forwarding needed</string>
+    <string name="server_path_ipv4_forwarded">IPv4 forwarded — worldwide</string>
+    <string name="server_path_ipv4_unverified">Public IPv4 (forwarding unverified)</string>
+    <string name="server_path_lan_only">LAN only — CGNAT blocks inbound; enable IPv6 on router/ISP or use a relay peer</string>
     <string name="server_cgnat_warning">Inbound connections will not work on this network because your external IP is private or shared behind carrier-grade NAT. Forward TCP port %1$d to %2$s:%1$d manually in your router if you have a public IPv4 address.</string>
     <string name="server_manual_forward_guide">Manual Router Rule: Protocol TCP | External %1$d -> Internal %2$s:%1$d</string>
     <string name="server_test_reachability">Test Reachability</string>

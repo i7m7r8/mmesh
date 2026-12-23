@@ -126,7 +126,7 @@ object TrojanLinkCodec {
     ): String {
         val cleanPw = password.trim()
         val cleanHost = host.trim().removeSurrounding("[", "]")
-        val cleanSni = sni.trim().ifBlank { cleanHost }
+        val cleanSni = sni.trim().ifBlank { if (cleanHost.contains(":")) "www.cloudflare.com" else cleanHost }
         val cleanPin = normalizePin(certSha256)
         val cleanLabel = label.trim().ifBlank { "SniMesh" }
         if (!isValidPassword(cleanPw) || !isValidHost(cleanHost) || port !in 1..65535) return ""
@@ -216,7 +216,7 @@ object TrojanLinkCodec {
             password = profile.password,
             host = profile.host,
             port = profile.port,
-            sni = profile.sni.ifBlank { profile.host },
+            sni = profile.sni.ifBlank { if (profile.host.contains(":")) "www.cloudflare.com" else profile.host },
             allowInsecure = profile.allowInsecure && cleanPin.isEmpty(),
             fingerprint = profile.fingerprint.value,
             label = profile.name,
@@ -305,7 +305,7 @@ object TrojanLinkCodec {
             }
             val sni = (uri.getQueryParameter("sni")
                 ?: uri.getQueryParameter("peer")
-                ?: host).trim().lowercase()
+                ?: if (host.contains(":")) "www.cloudflare.com" else host).trim().lowercase()
             if (!isValidSni(sni)) {
                 return Result.failure(IllegalArgumentException("Invalid SNI in trojan:// link"))
             }

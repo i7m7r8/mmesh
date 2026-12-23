@@ -377,7 +377,7 @@ object XrayConfigBuilder {
         inbounds.put(
             JSONObject().apply {
                 put("tag", "trojan-server")
-                put("listen", "0.0.0.0")
+                put("listen", "::") // dual-stack: IPv6 direct (CGNAT bypass) + IPv4
                 put("port", listenPort)
                 put("protocol", "trojan")
                 put(

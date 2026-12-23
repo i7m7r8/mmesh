@@ -48,6 +48,24 @@ object StunClient {
         }
     }
 
+    /**
+     * All distinct usable external IPv4s seen across servers. More than
+     * one distinct address (device log: 103.234.202.12/.13/.15) proves a
+     * CGNAT egress pool — inbound to any of them is impossible, however
+     * public they look.
+     */
+    suspend fun discoverExternalIps(timeoutMs: Int = 2500): List<String> =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                servers.map { (host, port) ->
+                    async { queryServer(host, port, timeoutMs) }
+                }.awaitAll()
+                    .filter { NetworkInfoProvider.isUsableExternalIpv4(it) }
+                    .filterNotNull()
+                    .distinct()
+            }
+        }
+
     private fun queryServer(host: String, port: Int, timeoutMs: Int): String? {
         return try {
             val txId = ByteArray(12).also { SecureRandom().nextBytes(it) }
