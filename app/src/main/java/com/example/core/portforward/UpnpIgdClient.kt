@@ -213,7 +213,17 @@ class UpnpIgdClient(private val context: Context) {
             params = emptyMap()
         )
         val xml = sendSoap(gateway, "GetExternalIPAddress", body) ?: return@withContext null
-        extractXmlValue(xml, "NewExternalIPAddress")
+        val ip = extractXmlValue(xml, "NewExternalIPAddress")?.trim()
+        // Routers with no/unknown WAN report 0.0.0.0 (device log/screenshot).
+        // That is "unknown", not a CGNAT WAN and never a shareable host:
+        // return null so STUN/bestExternalIp wins and CGNAT logic does not
+        // fire on a placeholder while the mapping is verified Active.
+        if (ip.isNullOrBlank() || ip == "0.0.0.0" || ip.startsWith("0.")) {
+            AppLogStore.info("UPnP", "GetExternalIPAddress returned ${ip ?: "empty"}; treating as unknown, STUN decides")
+            null
+        } else {
+            ip
+        }
     }
 
     suspend fun addPortMapping(

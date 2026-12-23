@@ -24,6 +24,13 @@ object StunClient {
     private const val ATTR_XOR_MAPPED_ADDRESS = 0x0020
 
     private val servers = listOf(
+        // IP literals first: when another VPN/fake-DNS breaks hostname
+        // resolution ("Unable to resolve host stun.l.google.com" in device
+        // logs), DNS-based STUN all fails and external IP stays unknown,
+        // so the share link falls back to LAN/0.0.0.0 and times out.
+        // Literals need no DNS. Hostnames remain as additional paths.
+        "74.125.250.129" to 19302,   // stun.l.google.com
+        "162.159.200.1" to 3478,     // stun.cloudflare.com
         "stun.l.google.com" to 19302,
         "stun.cloudflare.com" to 3478,
         "stun1.l.google.com" to 19302,

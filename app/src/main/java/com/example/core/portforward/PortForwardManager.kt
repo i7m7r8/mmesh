@@ -27,6 +27,7 @@ class PortForwardManager(private val context: Context) {
     private val upnp = UpnpIgdClient(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var renewalJob: Job? = null
+    private var externalIpJob: Job? = null
     private var activeExternalPort: Int? = null
     private var activeInternalPort: Int? = null
     private var activeLanIp: String? = null
@@ -156,8 +157,8 @@ class PortForwardManager(private val context: Context) {
             it.copy(
                 phase = phase,
                 lanIp = lanIp,
-                externalIpUpnp = upnpIp,
-                externalIpStun = stunIp,
+                externalIpUpnp = upnpIp ?: it.externalIpUpnp,
+                externalIpStun = stunIp ?: it.externalIpStun,
                 mappedExternalPort = if (mapped) activeExternalPort else null,
                 protocolUsed = if (mapped) activeProtocol else null,
                 isCgnat = cgnat,
@@ -174,6 +175,42 @@ class PortForwardManager(private val context: Context) {
 
         if (mapped) {
             startLeaseRenewal(port, lanIp)
+        }
+        // External IP must not stay unknown/0.0.0.0 because the one STUN
+        // round at setup hit a DNS outage (device log: repeated
+        // "Unable to resolve host", success minutes later). Keep retrying
+        // in background until a usable public IP is known, then keep it
+        // fresh at a slow cadence while the server/mapping lives. The
+        // share link reads bestExternalIp from this state, so it heals
+        // itself without the user tapping refresh.
+        startExternalIpRefresh()
+    }
+
+    private fun startExternalIpRefresh() {
+        externalIpJob?.cancel()
+        externalIpJob = scope.launch {
+            while (isActive) {
+                val known = _state.value.bestExternalIp != null
+                delay(if (known) 600_000L else 20_000L)
+                val stunIp = StunClient.discoverExternalIp()
+                val gw = activeGateway ?: upnp.discoverGateway()
+                val upnpIp = gw?.let { upnp.getExternalIp(it) }
+                if (stunIp == null && upnpIp == null) continue
+                val cgnat = isCgnatSituation(upnpIp, stunIp)
+                _state.update { current ->
+                    current.copy(
+                        externalIpStun = stunIp ?: current.externalIpStun,
+                        externalIpUpnp = upnpIp ?: current.externalIpUpnp,
+                        isCgnat = cgnat,
+                        phase = when {
+                            cgnat -> PortMappingPhase.CGNAT_DETECTED
+                            current.phase == PortMappingPhase.CGNAT_DETECTED &&
+                                current.mappedExternalPort != null -> PortMappingPhase.MAPPED
+                            else -> current.phase
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -224,6 +261,8 @@ class PortForwardManager(private val context: Context) {
     suspend fun stopRenewalAndCleanup() {
         renewalJob?.cancel()
         renewalJob = null
+        externalIpJob?.cancel()
+        externalIpJob = null
         val gw = activeGateway
         val port = activeExternalPort
         val internalPort = activeInternalPort
@@ -285,9 +324,11 @@ class PortForwardManager(private val context: Context) {
     }
 
     private fun isCgnatSituation(upnpIp: String?, stunIp: String?): Boolean {
-        if (!upnpIp.isNullOrBlank() && NetworkInfoProvider.isPrivateOrCgnatIpv4(upnpIp)) return true
+        // 0.0.0.0/0.x is router "WAN unknown" placeholder, not CGNAT proof.
+        val wan = upnpIp?.takeUnless { it == "0.0.0.0" || it.startsWith("0.") }
+        if (!wan.isNullOrBlank() && NetworkInfoProvider.isPrivateOrCgnatIpv4(wan)) return true
         if (!stunIp.isNullOrBlank() && NetworkInfoProvider.isCgnatRange(stunIp)) return true
-        if (!upnpIp.isNullOrBlank() && !stunIp.isNullOrBlank() && upnpIp != stunIp) return true
+        if (!wan.isNullOrBlank() && !stunIp.isNullOrBlank() && wan != stunIp) return true
         return false
     }
 
