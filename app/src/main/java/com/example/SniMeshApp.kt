@@ -1,13 +1,13 @@
-package com.example
+package io.github.i7m7r8.snimesh
 
 import android.app.Application
-import com.example.core.XrayCoreBridge
-import com.example.core.portforward.PortForwardManager
-import com.example.data.local.SettingsRepository
-import com.example.data.local.SniMeshDatabase
-import com.example.data.repository.SniMeshRepository
-import com.example.data.security.SecureStorage
-import com.example.data.security.TlsCertificateManager
+import io.github.i7m7r8.snimesh.core.XrayCoreBridge
+import io.github.i7m7r8.snimesh.core.portforward.PortForwardManager
+import io.github.i7m7r8.snimesh.data.local.SettingsRepository
+import io.github.i7m7r8.snimesh.data.local.SniMeshDatabase
+import io.github.i7m7r8.snimesh.data.repository.SniMeshRepository
+import io.github.i7m7r8.snimesh.data.security.SecureStorage
+import io.github.i7m7r8.snimesh.data.security.TlsCertificateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,10 +48,10 @@ class SniMeshApp : Application() {
 
         appScope.launch {
             runCatching { repository.ensureDefaultSniPresets() }
-                .onFailure { com.example.core.AppLogStore.warn("Init", "Preset seed failed: ${it.message}") }
+                .onFailure { io.github.i7m7r8.snimesh.core.AppLogStore.warn("Init", "Preset seed failed: ${it.message}") }
             // Pre-generate self-signed ECDSA cert in background on first run
             runCatching { tlsCertificateManager.getOrCreateCertificate() }
-                .onFailure { com.example.core.AppLogStore.warn("Init", "TLS cert init failed: ${it.message}") }
+                .onFailure { io.github.i7m7r8.snimesh.core.AppLogStore.warn("Init", "TLS cert init failed: ${it.message}") }
         }
     }
 }

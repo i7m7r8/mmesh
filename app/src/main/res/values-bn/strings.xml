@@ -123,8 +123,8 @@
     <string name="server_refresh_network">নেটওয়ার্ক ও STUN পরীক্ষা</string>
     <string name="server_reachability_ok">TCP পোর্ট %1$d পৌঁছানো যাচ্ছে (%2$d ms)</string>
     <string name="server_reachability_fail">TCP পোর্ট %1$d পৌঁছানো যাচ্ছে না: %2$s</string>
-    <string name="server_clients_section">সংযুক্ত ক্লায়েন্ট</string>
-    <string name="server_clients_empty">Xray কোর থেকে কোনো সক্রিয় ক্লায়েন্ট রিপোর্ট হয়নি।</string>
+    <string name="server_clients_section">সার্ভার ট্রাফিক</string>
+    <string name="server_clients_empty">এখনো কোনো ক্লায়েন্ট ট্রাফিক নেই।</string>
 
     <!-- Mesh -->
     <string name="mesh_title">মেশ নেটওয়ার্ক</string>

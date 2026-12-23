@@ -1,4 +1,4 @@
-package com.example
+package io.github.i7m7r8.snimesh
 
 import android.Manifest
 import android.content.Context
@@ -67,13 +67,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ui.SniMeshViewModel
-import com.example.ui.screens.ClientScreen
-import com.example.ui.screens.MeshScreen
-import com.example.ui.screens.ProfilesScreen
-import com.example.ui.screens.ServerScreen
-import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.SniMeshTheme
+import io.github.i7m7r8.snimesh.ui.SniMeshViewModel
+import io.github.i7m7r8.snimesh.ui.screens.ClientScreen
+import io.github.i7m7r8.snimesh.ui.screens.MeshScreen
+import io.github.i7m7r8.snimesh.ui.screens.ProfilesScreen
+import io.github.i7m7r8.snimesh.ui.screens.ServerScreen
+import io.github.i7m7r8.snimesh.ui.screens.SettingsScreen
+import io.github.i7m7r8.snimesh.ui.theme.SniMeshTheme
 import java.util.Locale
 
 private enum class AppTab(

@@ -1,4 +1,4 @@
-package com.example.data.security
+package io.github.i7m7r8.snimesh.data.security
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

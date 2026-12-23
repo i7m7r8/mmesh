@@ -1,7 +1,7 @@
-package com.example.service
+package io.github.i7m7r8.snimesh.service
 
-import com.example.domain.model.ServerRuntimeState
-import com.example.domain.model.TunnelRuntimeState
+import io.github.i7m7r8.snimesh.domain.model.ServerRuntimeState
+import io.github.i7m7r8.snimesh.domain.model.TunnelRuntimeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

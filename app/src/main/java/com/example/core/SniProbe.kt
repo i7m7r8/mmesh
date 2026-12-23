@@ -1,6 +1,6 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
-import com.example.domain.model.SniProbeResult
+import io.github.i7m7r8.snimesh.domain.model.SniProbeResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress

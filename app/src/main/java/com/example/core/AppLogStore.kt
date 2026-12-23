@@ -1,7 +1,7 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
-import com.example.domain.model.LogEntry
-import com.example.domain.model.LogLevel
+import io.github.i7m7r8.snimesh.domain.model.LogEntry
+import io.github.i7m7r8.snimesh.domain.model.LogLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

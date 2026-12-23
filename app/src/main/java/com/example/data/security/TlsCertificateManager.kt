@@ -1,7 +1,7 @@
-package com.example.data.security
+package io.github.i7m7r8.snimesh.data.security
 
 import android.content.Context
-import com.example.domain.model.TlsCertInfo
+import io.github.i7m7r8.snimesh.domain.model.TlsCertInfo
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage

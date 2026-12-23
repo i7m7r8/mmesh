@@ -1,4 +1,4 @@
-package com.example.ui.components
+package io.github.i7m7r8.snimesh.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -50,10 +50,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
-import com.example.domain.model.CoreAvailability
-import com.example.domain.model.TrafficSample
-import com.example.ui.theme.JetBrainsMono
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.domain.model.CoreAvailability
+import io.github.i7m7r8.snimesh.domain.model.TrafficSample
+import io.github.i7m7r8.snimesh.ui.theme.JetBrainsMono
 
 @Composable
 fun SectionCard(

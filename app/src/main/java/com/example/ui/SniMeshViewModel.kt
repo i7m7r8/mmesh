@@ -1,4 +1,4 @@
-package com.example.ui
+package io.github.i7m7r8.snimesh.ui
 
 import android.app.Application
 import android.content.Context
@@ -6,29 +6,29 @@ import android.net.VpnService
 import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.SniMeshApp
-import com.example.core.AppLogStore
-import com.example.core.SniProbe
-import com.example.core.TrojanLinkCodec
-import com.example.core.XrayConfigBuilder
-import com.example.core.portforward.NetworkInfoProvider
-import com.example.domain.model.AppLanguage
-import com.example.domain.model.AppSettings
-import com.example.domain.model.ClientProfile
-import com.example.domain.model.CoreAvailability
-import com.example.domain.model.InstalledAppInfo
-import com.example.domain.model.LogEntry
-import com.example.domain.model.LogLevel
-import com.example.domain.model.MeshNode
-import com.example.domain.model.ServerRuntimeState
-import com.example.domain.model.SniPreset
-import com.example.domain.model.SniProbeResult
-import com.example.domain.model.TlsCertInfo
-import com.example.domain.model.TlsFingerprint
-import com.example.domain.model.TunnelRuntimeState
-import com.example.service.ServiceStateBus
-import com.example.service.SniMeshServerService
-import com.example.service.SniMeshVpnService
+import io.github.i7m7r8.snimesh.SniMeshApp
+import io.github.i7m7r8.snimesh.core.AppLogStore
+import io.github.i7m7r8.snimesh.core.SniProbe
+import io.github.i7m7r8.snimesh.core.TrojanLinkCodec
+import io.github.i7m7r8.snimesh.core.XrayConfigBuilder
+import io.github.i7m7r8.snimesh.core.portforward.NetworkInfoProvider
+import io.github.i7m7r8.snimesh.domain.model.AppLanguage
+import io.github.i7m7r8.snimesh.domain.model.AppSettings
+import io.github.i7m7r8.snimesh.domain.model.ClientProfile
+import io.github.i7m7r8.snimesh.domain.model.CoreAvailability
+import io.github.i7m7r8.snimesh.domain.model.InstalledAppInfo
+import io.github.i7m7r8.snimesh.domain.model.LogEntry
+import io.github.i7m7r8.snimesh.domain.model.LogLevel
+import io.github.i7m7r8.snimesh.domain.model.MeshNode
+import io.github.i7m7r8.snimesh.domain.model.ServerRuntimeState
+import io.github.i7m7r8.snimesh.domain.model.SniPreset
+import io.github.i7m7r8.snimesh.domain.model.SniProbeResult
+import io.github.i7m7r8.snimesh.domain.model.TlsCertInfo
+import io.github.i7m7r8.snimesh.domain.model.TlsFingerprint
+import io.github.i7m7r8.snimesh.domain.model.TunnelRuntimeState
+import io.github.i7m7r8.snimesh.service.ServiceStateBus
+import io.github.i7m7r8.snimesh.service.SniMeshServerService
+import io.github.i7m7r8.snimesh.service.SniMeshVpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -289,7 +289,7 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val currentSettings = settingsRepo.settingsFlow.first()
             if (currentSettings.autoStartServerOnLaunch &&
-                serverState.value.phase == com.example.domain.model.ServerPhase.STOPPED
+                serverState.value.phase == io.github.i7m7r8.snimesh.domain.model.ServerPhase.STOPPED
             ) {
                 SniMeshServerService.start(app)
             }
@@ -337,7 +337,7 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
     fun buildServerShareLink(includeMeshMetadata: Boolean = false): String {
         val s = settings.value
         val pf = pfManager.state.value
-        val ip = pf.bestExternalIp ?: pf.lanIp
+        val ip = pf.externalIpUpnp ?: pf.externalIpStun ?: pf.lanIp
         val pw = _serverPassword.value.ifBlank {
             runCatching { secureStorage.getOrCreateServerPassword() }.getOrDefault("").also {
                 if (it.isNotBlank()) _serverPassword.value = it
@@ -348,7 +348,7 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
         return TrojanLinkCodec.encodeServerLink(
             password = pw,
             host = ip,
-            port = s.serverPort,
+            port = pf.mappedExternalPort ?: s.serverPort,
             sni = s.serverShareSni.ifBlank { "www.cloudflare.com" },
             allowInsecure = !includeMeshMetadata || pin.isBlank(),
             certSha256 = pin,

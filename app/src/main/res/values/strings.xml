@@ -123,8 +123,8 @@
     <string name="server_refresh_network">Check Network &amp; STUN</string>
     <string name="server_reachability_ok">TCP port %1$d reachable (%2$d ms)</string>
     <string name="server_reachability_fail">TCP port %1$d unreachable: %2$s</string>
-    <string name="server_clients_section">Connected Clients</string>
-    <string name="server_clients_empty">No active clients reported by Xray core.</string>
+    <string name="server_clients_section">Server Traffic</string>
+    <string name="server_clients_empty">No client traffic yet.</string>
 
     <!-- Mesh -->
     <string name="mesh_title">Mesh Network</string>

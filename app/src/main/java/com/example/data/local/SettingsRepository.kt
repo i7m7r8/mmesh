@@ -1,4 +1,4 @@
-package com.example.data.local
+package io.github.i7m7r8.snimesh.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -8,10 +8,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.domain.model.AppLanguage
-import com.example.domain.model.AppSettings
-import com.example.domain.model.LogLevel
-import com.example.domain.model.TlsFingerprint
+import io.github.i7m7r8.snimesh.domain.model.AppLanguage
+import io.github.i7m7r8.snimesh.domain.model.AppSettings
+import io.github.i7m7r8.snimesh.domain.model.LogLevel
+import io.github.i7m7r8.snimesh.domain.model.TlsFingerprint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

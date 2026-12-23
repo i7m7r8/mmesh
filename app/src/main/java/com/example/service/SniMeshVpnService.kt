@@ -1,4 +1,4 @@
-package com.example.service
+package io.github.i7m7r8.snimesh.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,15 +14,15 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
-import com.example.MainActivity
-import com.example.R
-import com.example.SniMeshApp
-import com.example.core.AppLogStore
-import com.example.core.HevTunnelBridge
-import com.example.core.XrayConfigBuilder
-import com.example.core.XrayCoreBridge
-import com.example.domain.model.TrafficSample
-import com.example.domain.model.TunnelPhase
+import io.github.i7m7r8.snimesh.MainActivity
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.SniMeshApp
+import io.github.i7m7r8.snimesh.core.AppLogStore
+import io.github.i7m7r8.snimesh.core.HevTunnelBridge
+import io.github.i7m7r8.snimesh.core.XrayConfigBuilder
+import io.github.i7m7r8.snimesh.core.XrayCoreBridge
+import io.github.i7m7r8.snimesh.domain.model.TrafficSample
+import io.github.i7m7r8.snimesh.domain.model.TunnelPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +49,7 @@ class SniMeshVpnService : VpnService() {
     private var statsJob: Job? = null
     private var lastNetwork: Network? = null
     private var networkCallbackRegistered = false
+    @Volatile private var startingOrConnected = false
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -83,6 +84,8 @@ class SniMeshVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             else -> {
+                if (startingOrConnected) return START_STICKY
+                startingOrConnected = true
                 startForeground(NOTIFICATION_ID, buildNotification(0L, 0L))
                 scope.launch { startTunnelInternal() }
                 return START_STICKY
@@ -91,6 +94,7 @@ class SniMeshVpnService : VpnService() {
     }
 
     private suspend fun startTunnelInternal() {
+        startingOrConnected = true
         val app = application as SniMeshApp
         val settings = app.settingsRepository.settingsFlow.first()
         val profileId = settings.activeProfileId
@@ -116,8 +120,8 @@ class SniMeshVpnService : VpnService() {
         }
 
         val avail = xrayBridge.checkAvailability()
-        if (!avail.xrayAvailable) {
-            val msg = "libv2ray.aar (AndroidLibXrayLite) is not bundled in app/libs/. Cannot start Xray tunnel."
+        if (!avail.xrayAvailable || !avail.hevTunnelAvailable) {
+            val msg = "Native core missing (xray=${avail.xrayAvailable}, hev=${avail.hevTunnelAvailable}). Cannot start tunnel."
             AppLogStore.error("VPN", msg)
             ServiceStateBus.updateTunnel {
                 it.copy(phase = TunnelPhase.ERROR, lastError = msg)
@@ -181,9 +185,13 @@ class SniMeshVpnService : VpnService() {
         tunInterface = pfd
         val tunFd = pfd.fd
 
+        // hev-socks5-tunnel owns the TUN fd and forwards to Xray's SOCKS inbound;
+        // Xray itself must not also consume the fd. Core sockets bypass the VPN
+        // because our own package is disallowed above (socket-protect equivalent;
+        // AndroidLibXrayLite has no protect callback).
         val coreStart = xrayBridge.startCore(
             configJson = configJson,
-            tunFd = tunFd,
+            tunFd = -1,
             protectFd = { fd -> if (fd >= 0) protect(fd) else false }
         )
         if (coreStart.isFailure) {
@@ -198,7 +206,7 @@ class SniMeshVpnService : VpnService() {
         }
 
         // Forward TUN -> local SOCKS5 via hev-socks5-tunnel (JNI)
-        if (HevTunnelBridge.isAvailable()) {
+        run {
             val yamlFile = HevTunnelBridge.writeConfig(
                 context = applicationContext,
                 socksPort = XrayConfigBuilder.LOCAL_SOCKS_PORT,
@@ -216,8 +224,7 @@ class SniMeshVpnService : VpnService() {
                 stopSelf()
                 return
             }
-        } else {
-            AppLogStore.warn("VPN", "hev-socks5-tunnel.aar missing; relying on Xray-core tunFd directly")
+
         }
 
         registerNetworkCallback()
@@ -283,6 +290,7 @@ class SniMeshVpnService : VpnService() {
     }
 
     private fun stopTunnelInternal(setDisconnected: Boolean) {
+        startingOrConnected = false
         statsJob?.cancel()
         statsJob = null
         unregisterNetworkCallback()
@@ -386,8 +394,8 @@ class SniMeshVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_START = "com.example.action.VPN_START"
-        const val ACTION_STOP = "com.example.action.VPN_STOP"
+        const val ACTION_START = "io.github.i7m7r8.snimesh.action.VPN_START"
+        const val ACTION_STOP = "io.github.i7m7r8.snimesh.action.VPN_STOP"
         private const val CHANNEL_ID = "snimesh_vpn_channel"
         private const val NOTIFICATION_ID = 2001
 

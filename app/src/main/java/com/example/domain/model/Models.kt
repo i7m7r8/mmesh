@@ -1,4 +1,4 @@
-package com.example.domain.model
+package io.github.i7m7r8.snimesh.domain.model
 
 enum class TlsFingerprint(val value: String, val label: String) {
     CHROME("chrome", "Chrome"),

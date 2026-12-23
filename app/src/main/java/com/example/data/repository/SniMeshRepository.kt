@@ -1,16 +1,16 @@
-package com.example.data.repository
+package io.github.i7m7r8.snimesh.data.repository
 
-import com.example.data.local.ClientProfileEntity
-import com.example.data.local.MeshNodeDao
-import com.example.data.local.MeshNodeEntity
-import com.example.data.local.ProfileDao
-import com.example.data.local.SniPresetDao
-import com.example.data.local.SniPresetEntity
-import com.example.data.security.SecureStorage
-import com.example.domain.model.ClientProfile
-import com.example.domain.model.MeshNode
-import com.example.domain.model.SniPreset
-import com.example.domain.model.TlsFingerprint
+import io.github.i7m7r8.snimesh.data.local.ClientProfileEntity
+import io.github.i7m7r8.snimesh.data.local.MeshNodeDao
+import io.github.i7m7r8.snimesh.data.local.MeshNodeEntity
+import io.github.i7m7r8.snimesh.data.local.ProfileDao
+import io.github.i7m7r8.snimesh.data.local.SniPresetDao
+import io.github.i7m7r8.snimesh.data.local.SniPresetEntity
+import io.github.i7m7r8.snimesh.data.security.SecureStorage
+import io.github.i7m7r8.snimesh.domain.model.ClientProfile
+import io.github.i7m7r8.snimesh.domain.model.MeshNode
+import io.github.i7m7r8.snimesh.domain.model.SniPreset
+import io.github.i7m7r8.snimesh.domain.model.TlsFingerprint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

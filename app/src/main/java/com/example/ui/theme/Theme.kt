@@ -1,4 +1,4 @@
-package com.example.ui.theme
+package io.github.i7m7r8.snimesh.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme

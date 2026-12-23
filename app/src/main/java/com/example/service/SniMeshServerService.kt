@@ -1,4 +1,4 @@
-package com.example.service
+package io.github.i7m7r8.snimesh.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,14 +15,15 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import com.example.MainActivity
-import com.example.R
-import com.example.SniMeshApp
-import com.example.core.AppLogStore
-import com.example.core.FallbackHttpServer
-import com.example.core.XrayConfigBuilder
-import com.example.core.XrayCoreBridge
-import com.example.domain.model.ServerPhase
+import io.github.i7m7r8.snimesh.MainActivity
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.SniMeshApp
+import io.github.i7m7r8.snimesh.core.AppLogStore
+import io.github.i7m7r8.snimesh.core.FallbackHttpServer
+import io.github.i7m7r8.snimesh.core.XrayConfigBuilder
+import io.github.i7m7r8.snimesh.core.XrayCoreBridge
+import io.github.i7m7r8.snimesh.domain.model.ConnectedClient
+import io.github.i7m7r8.snimesh.domain.model.ServerPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +50,7 @@ class SniMeshServerService : Service() {
     private val fallbackServer = FallbackHttpServer()
     private var wakeLock: PowerManager.WakeLock? = null
     private var portForwardObserveJob: Job? = null
+    private var statsJob: Job? = null
     private var currentListenPort: Int = 8443
     private var networkCallbackRegistered = false
     private var lastNetwork: Network? = null
@@ -155,13 +157,14 @@ class SniMeshServerService : Service() {
         // Start Xray-core server inbound (NO TUN) if core AAR is bundled
         val availability = xrayBridge.checkAvailability()
         if (!availability.xrayAvailable) {
-            AppLogStore.info("Server", "Fallback HTTP & auto port forwarding active (libv2ray.aar standby)")
+            val msg = "Xray-core (libv2ray.aar) missing; Trojan server cannot run"
+            AppLogStore.error("Server", msg)
             ServiceStateBus.updateServer {
-                it.copy(
-                    phase = ServerPhase.RUNNING,
-                    lastError = null
-                )
+                it.copy(phase = ServerPhase.ERROR, lastError = msg)
             }
+            isStartingOrRunning = false
+            runCatching { app.portForwardManager.stopRenewalAndCleanup() }
+            fallbackServer.stop()
             return
         }
 
@@ -171,6 +174,9 @@ class SniMeshServerService : Service() {
             ServiceStateBus.updateServer {
                 it.copy(phase = ServerPhase.ERROR, lastError = msg)
             }
+            isStartingOrRunning = false
+            runCatching { app.portForwardManager.stopRenewalAndCleanup() }
+            fallbackServer.stop()
             return
         }
 
@@ -192,6 +198,9 @@ class SniMeshServerService : Service() {
             ServiceStateBus.updateServer {
                 it.copy(phase = ServerPhase.ERROR, lastError = msg)
             }
+            isStartingOrRunning = false
+            runCatching { app.portForwardManager.stopRenewalAndCleanup() }
+            fallbackServer.stop()
             return
         }
 
@@ -199,12 +208,46 @@ class SniMeshServerService : Service() {
             it.copy(phase = ServerPhase.RUNNING, lastError = null)
         }
         AppLogStore.info("Server", "Trojan server running on port $listenPort (fallback 127.0.0.1:$fallbackPort)")
+        startStatsPolling()
+    }
+
+    // Real aggregate traffic from Xray outbound stats (AndroidLibXrayLite exposes
+    // no per-client list, so this is labelled aggregate, never invented clients).
+    private fun startStatsPolling() {
+        statsJob?.cancel()
+        statsJob = scope.launch {
+            var totalUp = 0L
+            var totalDown = 0L
+            while (isStartingOrRunning) {
+                delay(2000)
+                val delta = xrayBridge.queryOutboundTrafficDelta() ?: continue
+                totalUp += delta.first.coerceAtLeast(0L)
+                totalDown += delta.second.coerceAtLeast(0L)
+                if (totalUp > 0 || totalDown > 0) {
+                    ServiceStateBus.updateServer {
+                        it.copy(
+                            connectedClients = listOf(
+                                ConnectedClient(
+                                    id = "All clients (aggregate)",
+                                    remoteAddress = "Xray outbound stats",
+                                    uploadBytes = totalUp,
+                                    downloadBytes = totalDown,
+                                    lastSeenAtMs = System.currentTimeMillis()
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun stopServerInternal() {
         val app = application as SniMeshApp
         isStartingOrRunning = false
         unregisterNetworkCallback()
+        statsJob?.cancel()
+        statsJob = null
         xrayBridge.stopCore()
         fallbackServer.stop()
         runCatching { app.portForwardManager.stopRenewalAndCleanup() }
@@ -307,8 +350,8 @@ class SniMeshServerService : Service() {
     }
 
     companion object {
-        const val ACTION_START = "com.example.action.SERVER_START"
-        const val ACTION_STOP = "com.example.action.SERVER_STOP"
+        const val ACTION_START = "io.github.i7m7r8.snimesh.action.SERVER_START"
+        const val ACTION_STOP = "io.github.i7m7r8.snimesh.action.SERVER_STOP"
         private const val CHANNEL_ID = "snimesh_server_channel"
         private const val NOTIFICATION_ID = 2002
 

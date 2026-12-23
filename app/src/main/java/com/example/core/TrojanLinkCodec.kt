@@ -1,9 +1,9 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
 import android.net.Uri
-import com.example.domain.model.ClientProfile
-import com.example.domain.model.MeshNode
-import com.example.domain.model.TlsFingerprint
+import io.github.i7m7r8.snimesh.domain.model.ClientProfile
+import io.github.i7m7r8.snimesh.domain.model.MeshNode
+import io.github.i7m7r8.snimesh.domain.model.TlsFingerprint
 import java.net.URLEncoder
 import java.util.UUID
 
@@ -29,7 +29,8 @@ object TrojanLinkCodec {
         sni: String,
         allowInsecure: Boolean = true,
         fingerprint: String = "chrome",
-        label: String = "SniMesh"
+        label: String = "SniMesh",
+        certSha256: String = ""
     ): String {
         val cleanPw = password.trim()
         val cleanHost = host.trim()
@@ -52,6 +53,8 @@ object TrojanLinkCodec {
             "fp=${encodeComponent(fingerprint.ifBlank { "chrome" })}",
             "allowInsecure=${if (allowInsecure) "1" else "0"}"
         )
+        val cleanPin = certSha256.replace(":", "").trim().lowercase()
+        if (cleanPin.isNotBlank()) params.add("pcs=$cleanPin")
         return "trojan://$encPw@$formattedHost:$port?${params.joinToString("&")}#$encLabel"
     }
 
@@ -77,9 +80,12 @@ object TrojanLinkCodec {
                 host = host,
                 port = port,
                 sni = sni,
-                allowInsecure = true, // Self-signed hub cert requires allowInsecure=1 in Throne/v2rayNG unless CA-signed
+                // Self-signed hub cert: pin it (pcs) with allowInsecure=0 when the
+                // fingerprint is known; only fall back to allowInsecure=1 without a pin.
+                allowInsecure = certSha256.isBlank(),
                 fingerprint = "chrome",
-                label = label
+                label = label,
+                certSha256 = certSha256
             )
         }
         val cleanPw = password.trim()
@@ -123,9 +129,10 @@ object TrojanLinkCodec {
             host = profile.host,
             port = profile.port,
             sni = profile.sni.ifBlank { profile.host },
-            allowInsecure = profile.allowInsecure || cleanPin.isNotBlank(),
+            allowInsecure = profile.allowInsecure && cleanPin.isBlank(),
             fingerprint = profile.fingerprint.value,
-            label = profile.name
+            label = profile.name,
+            certSha256 = cleanPin
         )
         return base
     }
@@ -138,6 +145,17 @@ object TrojanLinkCodec {
         return try {
             val uri = Uri.parse(trimmed)
             val host = uri.host?.trim().orEmpty()
+            val security = uri.getQueryParameter("security")
+            if (security != null && !security.equals("tls", true)) {
+                return Result.failure(IllegalArgumentException("Only security=tls Trojan links are supported"))
+            }
+            val type = uri.getQueryParameter("type")
+            if (type != null && !type.equals("tcp", true)) {
+                return Result.failure(IllegalArgumentException("Only type=tcp Trojan links are supported"))
+            }
+            if (uri.port != -1 && uri.port !in 1..65535) {
+                return Result.failure(IllegalArgumentException("Invalid port in trojan:// URI"))
+            }
             val port = uri.port.takeIf { it in 1..65535 } ?: 443
             val password = Uri.decode(uri.userInfo.orEmpty())
             if (host.isEmpty() || password.isEmpty()) {

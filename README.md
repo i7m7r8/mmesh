@@ -16,26 +16,53 @@ Dual-mode Android VPN client, Trojan hub server, custom SNI TLS probe, automatic
 - **`service/SniMeshServerService.kt`** — Foreground Hub Server service (no TUN) managing fallback HTTP, TLS cert, UPnP/NAT-PMP/PCP mappings, optional WakeLock, and cleanup on stop.
 - **`res/values/` & `res/values-bn/`** — Complete English and Bengali localizations with in-app runtime switching.
 
-## Bundling the Native Core AARs (Required for Live Tunneling)
+## Native cores (bundled by CI, pinned + verified)
 
-Neither `AndroidLibXrayLite` nor `hev-socks5-tunnel` is published on Maven Central or JitPack. `app/build.gradle.kts` automatically picks up any `.aar` or `.jar` placed in `app/libs/`.
+`tools/fetch-cores.sh` downloads, SHA-256-verifies and places in `app/libs/`:
 
-1. **Xray-core (`libv2ray.aar`)** — Download the latest release (`v26.12.11` or newer) from:
-   <https://github.com/2dust/AndroidLibXrayLite/releases>
-   Place `libv2ray.aar` at `app/libs/libv2ray.aar`.
+- **Xray-core** — `libv2ray.aar` from AndroidLibXrayLite **v26.12.22**
+  (sha256 `6dd2e2a0…330e0`, all 4 ABIs: arm64-v8a, armeabi-v7a, x86_64, x86)
+- **TUN-to-SOCKS5** — `hev-socks5-tunnel.aar` from hev-socks5-tunnel **2.21.0**
+  (sha256 `1bbdf035…ad34`, all 4 ABIs)
 
-2. **TUN-to-SOCKS5 (`hev-socks5-tunnel.aar`)** — Download the prebuilt AAR from:
-   <https://github.com/heiher/hev-socks5-tunnel/releases>
-   Place `hev-socks5-tunnel.aar` at `app/libs/hev-socks5-tunnel.aar`.
+A release build without both cores fails on purpose — no dummy APK.
 
-   *Alternatively*, build `hev-socks5-tunnel` from source via Android NDK (`ndk-build`) with `PKGNAME=hev/htproxy` and `CLSNAME=TProxyService`.
-
-3. Sync Gradle and rebuild. Until both AARs are placed in `app/libs/`, the app runs cleanly and shows an honest notice banner; TLS SNI probing, BouncyCastle certificate generation, HTTP fallback server, UPnP/NAT-PMP/PCP/STUN, profiles, QR generation/scanning, and mesh configuration remain fully functional without faking or simulating traffic or stats.
-
-## Build Instructions
+## Build
 
 ```bash
-./gradlew assembleDebug
+bash tools/fetch-cores.sh   # cores + decode committed keystore
+./gradlew assembleRelease   # all-arch splits + universal, R8, signed
 ```
 
-For an `arm64-v8a` release build with R8 minification, enable `isMinifyEnabled = true` and add an `abi` splits block in `app/build.gradle.kts` once your release keystore environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) are configured.
+CI (`.github/workflows/release.yml`) does the same with Gradle + core cache on
+every push to `main`, uploads all-arch APK artifacts, and publishes a GitHub
+Release on `v*` tags. No test jobs.
+
+Signing uses the committed keystore (`keystore/snimesh-release.jks.b64`,
+password `snimesh`) so every build installs/updates over the previous one.
+The key is public — rotate it before any store/public distribution.
+
+## Auto server + worldwide Trojan link
+
+Server auto-starts on app launch and on boot (toggles in Settings), keeps
+UPnP-IGD / NAT-PMP / PCP port forwarding mapped and renewed, re-maps on
+network change, and shows CGNAT honestly when inbound cannot work. The share
+link is standard Trojan with any custom SNI, importable in v2rayNG / Throne /
+NekoBox:
+
+```
+trojan://PASSWORD@PUBLIC_IP:8443?security=tls&type=tcp&sni=any.custom.sni&fp=chrome&allowInsecure=0&pcs=<cert-sha256>#SniMesh
+```
+
+The server accepts any SNI (`rejectUnknownSni=false`) with its self-signed
+cert; clients pin it via `pcs`, so `allowInsecure=0`. Worldwide reachability
+still needs a public IP / successful port forward — behind CGNAT no SNI
+trick makes inbound work, and the app says so.
+
+## Two-phone test checklist
+
+1. Phone A (server): open app → server auto-starts → Server tab shows
+   Running, port-forward Mapped (or honest CGNAT warning), copy Trojan link.
+2. Phone B: import link in SniMesh, v2rayNG or Throne → connect → browse.
+3. Change SNI to any domain on B → reconnect → still works.
+4. Reboot A → server comes back by itself; B reconnects.

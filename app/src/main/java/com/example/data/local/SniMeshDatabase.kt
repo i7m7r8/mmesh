@@ -1,4 +1,4 @@
-package com.example.data.local
+package io.github.i7m7r8.snimesh.data.local
 
 import android.content.Context
 import androidx.room.Database

@@ -1,10 +1,10 @@
-package com.example.core.portforward
+package io.github.i7m7r8.snimesh.core.portforward
 
 import android.content.Context
-import com.example.core.AppLogStore
-import com.example.core.SniProbe
-import com.example.domain.model.PortForwardState
-import com.example.domain.model.PortMappingPhase
+import io.github.i7m7r8.snimesh.core.AppLogStore
+import io.github.i7m7r8.snimesh.core.SniProbe
+import io.github.i7m7r8.snimesh.domain.model.PortForwardState
+import io.github.i7m7r8.snimesh.domain.model.PortMappingPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +28,8 @@ class PortForwardManager(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var renewalJob: Job? = null
     private var activeExternalPort: Int? = null
+    private var activeInternalPort: Int? = null
+    private var activeLanIp: String? = null
     private var activeGateway: UpnpGateway? = null
     private var activeProtocol: String? = null
 
@@ -91,6 +93,8 @@ class PortForwardManager(private val context: Context) {
                 if (res.isSuccess) {
                     activeGateway = gw
                     activeExternalPort = port
+                    activeInternalPort = port
+                    activeLanIp = lanIp
                     activeProtocol = "UPnP-IGD"
                     mapped = true
                 } else {
@@ -107,6 +111,8 @@ class PortForwardManager(private val context: Context) {
                 val r = natPmp.getOrThrow()
                 if (upnpIp == null) upnpIp = r.externalIp
                 activeExternalPort = r.externalPort
+                activeInternalPort = port
+                activeLanIp = lanIp
                 activeProtocol = r.protocol
                 mapped = true
             } else {
@@ -117,6 +123,8 @@ class PortForwardManager(private val context: Context) {
                         val r = pcp.getOrThrow()
                         if (upnpIp == null) upnpIp = r.externalIp
                         activeExternalPort = r.externalPort
+                activeInternalPort = port
+                activeLanIp = lanIp
                         activeProtocol = r.protocol
                         mapped = true
                     } else {
@@ -193,16 +201,24 @@ class PortForwardManager(private val context: Context) {
         renewalJob = null
         val gw = activeGateway
         val port = activeExternalPort
+        val internalPort = activeInternalPort
+        val lanIp = activeLanIp
         val proto = activeProtocol
         activeGateway = null
         activeExternalPort = null
+        activeInternalPort = null
+        activeLanIp = null
         activeProtocol = null
 
         if (port != null && proto == "UPnP-IGD" && gw != null) {
             upnp.deletePortMapping(gw, port)
-        } else if (port != null && proto == "NAT-PMP") {
+        } else if (internalPort != null && proto == "NAT-PMP") {
             NetworkInfoProvider.getGatewayIpv4Address(context)?.let { gwIp ->
-                NatPmpPcpClient.mapNatPmp(gwIp, port, 0, lifetimeSec = 0)
+                NatPmpPcpClient.mapNatPmp(gwIp, internalPort, 0, lifetimeSec = 0)
+            }
+        } else if (internalPort != null && proto == "PCP" && !lanIp.isNullOrBlank()) {
+            NetworkInfoProvider.getGatewayIpv4Address(context)?.let { gwIp ->
+                NatPmpPcpClient.mapPcp(gwIp, lanIp, internalPort, 0, lifetimeSec = 0)
             }
         }
         _state.update {

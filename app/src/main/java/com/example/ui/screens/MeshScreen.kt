@@ -1,4 +1,4 @@
-package com.example.ui.screens
+package io.github.i7m7r8.snimesh.ui.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -50,15 +50,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
-import com.example.service.SniMeshVpnService
-import com.example.ui.SniMeshViewModel
-import com.example.ui.components.EmptyStateBox
-import com.example.ui.components.QrDisplayDialog
-import com.example.ui.components.QrScannerDialog
-import com.example.ui.components.SectionCard
-import com.example.ui.components.StatusPill
-import com.example.ui.theme.JetBrainsMono
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.service.SniMeshVpnService
+import io.github.i7m7r8.snimesh.ui.SniMeshViewModel
+import io.github.i7m7r8.snimesh.ui.components.EmptyStateBox
+import io.github.i7m7r8.snimesh.ui.components.QrDisplayDialog
+import io.github.i7m7r8.snimesh.ui.components.QrScannerDialog
+import io.github.i7m7r8.snimesh.ui.components.SectionCard
+import io.github.i7m7r8.snimesh.ui.components.StatusPill
+import io.github.i7m7r8.snimesh.ui.theme.JetBrainsMono
 
 @Composable
 fun MeshScreen(

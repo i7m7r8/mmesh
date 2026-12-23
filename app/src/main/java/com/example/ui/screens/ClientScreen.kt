@@ -1,4 +1,4 @@
-package com.example.ui.screens
+package io.github.i7m7r8.snimesh.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
@@ -85,17 +85,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
-import com.example.domain.model.TlsFingerprint
-import com.example.domain.model.TunnelPhase
-import com.example.service.SniMeshVpnService
-import com.example.ui.SniMeshViewModel
-import com.example.ui.components.CoreAvailabilityBanner
-import com.example.ui.components.SectionCard
-import com.example.ui.components.StatusPill
-import com.example.ui.components.TrafficChart
-import com.example.ui.components.formatDuration
-import com.example.ui.theme.JetBrainsMono
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.domain.model.TlsFingerprint
+import io.github.i7m7r8.snimesh.domain.model.TunnelPhase
+import io.github.i7m7r8.snimesh.service.SniMeshVpnService
+import io.github.i7m7r8.snimesh.ui.SniMeshViewModel
+import io.github.i7m7r8.snimesh.ui.components.CoreAvailabilityBanner
+import io.github.i7m7r8.snimesh.ui.components.SectionCard
+import io.github.i7m7r8.snimesh.ui.components.StatusPill
+import io.github.i7m7r8.snimesh.ui.components.TrafficChart
+import io.github.i7m7r8.snimesh.ui.components.formatDuration
+import io.github.i7m7r8.snimesh.ui.theme.JetBrainsMono
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)

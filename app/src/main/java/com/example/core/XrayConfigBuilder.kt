@@ -1,8 +1,8 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
-import com.example.domain.model.AppSettings
-import com.example.domain.model.ClientProfile
-import com.example.domain.model.MeshNode
+import io.github.i7m7r8.snimesh.domain.model.AppSettings
+import io.github.i7m7r8.snimesh.domain.model.ClientProfile
+import io.github.i7m7r8.snimesh.domain.model.MeshNode
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,7 +31,7 @@ object XrayConfigBuilder {
         val targetHost = exitNode?.host?.ifBlank { profile.host } ?: profile.host
         val targetPort = exitNode?.port ?: profile.port
         val targetPassword = exitNode?.password?.ifBlank { profile.password } ?: profile.password
-        val cleanPin = effectivePin.replace(":", "").trim().lowercase()
+        val cleanPin = (exitNode?.pinnedCertSha256?.ifBlank { effectivePin } ?: effectivePin).replace(":", "").trim().lowercase()
 
         val root = JSONObject()
 
@@ -138,8 +138,8 @@ object XrayConfigBuilder {
 
         // Exact Trojan outbound with user-typed custom SNI independent of server IP
         val tlsSettings = JSONObject().apply {
-            put("serverName", effectiveSni)
-            put("allowInsecure", effectiveAllowInsecure)
+            put("serverName", exitNode?.sni?.ifBlank { effectiveSni } ?: effectiveSni)
+            put("allowInsecure", if (exitNode != null) exitNode.allowInsecure && cleanPin.isBlank() else effectiveAllowInsecure)
             put("fingerprint", effectiveFingerprint)
             put("alpn", JSONArray().put("h2").put("http/1.1"))
             if (cleanPin.isNotBlank()) {
@@ -316,17 +316,8 @@ object XrayConfigBuilder {
                 put("level", 0)
             }
         )
-        meshPeers.forEach { peer ->
-            if (peer.password.isNotBlank() && peer.password != password) {
-                clients.put(
-                    JSONObject().apply {
-                        put("password", peer.password)
-                        put("email", "${peer.virtualIp}@${peer.name}")
-                        put("level", 0)
-                    }
-                )
-            }
-        }
+        // Imported mesh peers are NOT authorized clients of this server;
+        // only our own shared password is. (meshPeers kept for routing metadata.)
 
         val inbounds = JSONArray()
         inbounds.put(

@@ -1,8 +1,8 @@
-package com.example.core.portforward
+package io.github.i7m7r8.snimesh.core.portforward
 
 import android.content.Context
 import android.net.wifi.WifiManager
-import com.example.core.AppLogStore
+import io.github.i7m7r8.snimesh.core.AppLogStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser

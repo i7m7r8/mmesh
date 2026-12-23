@@ -1,7 +1,7 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
 import android.content.Context
-import com.example.domain.model.CoreAvailability
+import io.github.i7m7r8.snimesh.domain.model.CoreAvailability
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -65,6 +65,7 @@ class XrayCoreBridge(private val context: Context) {
                 IllegalStateException("libv2ray.CoreCallbackHandler not found in bundled AAR.")
             )
 
+        stopCore()
         return try {
             if (!envInitialized) {
                 val initMethod = libClass.methods.firstOrNull {
@@ -119,17 +120,8 @@ class XrayCoreBridge(private val context: Context) {
                 ?: return Result.failure(IllegalStateException("Failed to create CoreController instance"))
             coreController = controller
 
-            // Register VpnService socket protect callback if the AAR supports it
-            if (protectFd != null) {
-                val setProtect = controller.javaClass.methods.firstOrNull {
-                    it.name.equals("setProtectSocket", ignoreCase = true) ||
-                        it.name.equals("registerProtectCallback", ignoreCase = true)
-                }
-                if (setProtect != null) {
-                    AppLogStore.debug("XrayCore", "Attached socket protect hook via ${setProtect.name}")
-                }
-            }
-
+            // No protect callback in AndroidLibXrayLite: caller disallows own
+            // package from the VPN so core sockets bypass the tunnel.
             // Invoke startLoop(config, tunFd) or startLoop(config)
             val startWithFd = controller.javaClass.methods.firstOrNull {
                 it.name == "startLoop" && it.parameterCount == 2
@@ -144,6 +136,9 @@ class XrayCoreBridge(private val context: Context) {
                 else -> return Result.failure(IllegalStateException("CoreController.startLoop not found"))
             }
 
+            if (!isRunning()) {
+                return Result.failure(IllegalStateException("Xray-core did not enter running state"))
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             val cause = e.cause ?: e

@@ -1,10 +1,10 @@
-package com.example.service
+package io.github.i7m7r8.snimesh.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.example.SniMeshApp
-import com.example.core.AppLogStore
+import io.github.i7m7r8.snimesh.SniMeshApp
+import io.github.i7m7r8.snimesh.core.AppLogStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

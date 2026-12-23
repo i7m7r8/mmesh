@@ -1,4 +1,4 @@
-package com.example.data.local
+package io.github.i7m7r8.snimesh.data.local
 
 import androidx.room.Dao
 import androidx.room.Insert

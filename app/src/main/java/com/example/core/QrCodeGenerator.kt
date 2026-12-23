@@ -1,4 +1,4 @@
-package com.example.core
+package io.github.i7m7r8.snimesh.core
 
 import android.graphics.Bitmap
 import android.graphics.Color

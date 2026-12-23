@@ -21,8 +21,8 @@
 # Room & Moshi
 -keep class * extends androidx.room.RoomDatabase
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
--keep class com.example.data.local.** { *; }
--keep class com.example.domain.model.** { *; }
+-keep class io.github.i7m7r8.snimesh.data.local.** { *; }
+-keep class io.github.i7m7r8.snimesh.domain.model.** { *; }
 
 # Keep ZXing QR code core
 -keep class com.google.zxing.** { *; }

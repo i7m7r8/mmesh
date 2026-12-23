@@ -1,4 +1,4 @@
-package com.example.ui.components
+package io.github.i7m7r8.snimesh.ui.components
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -51,9 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.R
-import com.example.core.QrCodeGenerator
-import com.example.ui.theme.JetBrainsMono
+import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.core.QrCodeGenerator
+import io.github.i7m7r8.snimesh.ui.theme.JetBrainsMono
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource

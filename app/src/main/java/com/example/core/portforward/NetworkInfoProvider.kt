@@ -1,10 +1,10 @@
-package com.example.core.portforward
+package io.github.i7m7r8.snimesh.core.portforward
 
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.LinkProperties
-import com.example.domain.model.InstalledAppInfo
+import io.github.i7m7r8.snimesh.domain.model.InstalledAppInfo
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
