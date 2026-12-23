@@ -147,8 +147,39 @@ data class PortForwardState(
     val lastReachabilityError: String? = null,
     val leaseExpiresAtMs: Long? = null
 ) {
+    /**
+     * Only a publicly routable IPv4 counts. A router with no WAN address
+     * reports 0.0.0.0 via UPnP; sharing that as the server host makes
+     * every client (Throne/v2rayNG) time out, so it is filtered here
+     * along with private/CGNAT/reserved ranges.
+     */
     val bestExternalIp: String?
-        get() = externalIpStun?.takeIf { it.isNotBlank() } ?: externalIpUpnp?.takeIf { it.isNotBlank() }
+        get() = externalIpStun?.takeIf { isUsableExternalIpv4(it) }
+            ?: externalIpUpnp?.takeIf { isUsableExternalIpv4(it) }
+
+    companion object {
+        fun isUsableExternalIpv4(ip: String?): Boolean {
+            if (ip.isNullOrBlank()) return false
+            val parts = ip.trim().split(".")
+            if (parts.size != 4) return false
+            val b = parts.map { part ->
+                if (part.isEmpty() || part.length > 3 || !part.all { it.isDigit() }) return false
+                part.toIntOrNull()?.takeIf { it in 0..255 } ?: return false
+            }
+            return when {
+                b[0] == 0 -> false
+                b[0] == 10 -> false
+                b[0] == 127 -> false
+                b[0] == 169 && b[1] == 254 -> false
+                b[0] == 172 && b[1] in 16..31 -> false
+                b[0] == 192 && b[1] == 168 -> false
+                b[0] == 100 && b[1] in 64..127 -> false
+                b[0] == 198 && b[1] in 18..19 -> false
+                b[0] >= 224 -> false
+                else -> true
+            }
+        }
+    }
 }
 
 data class ConnectedClient(

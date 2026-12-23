@@ -90,6 +90,7 @@ fun MeshScreen(
         pfState.externalIpStun,
         pfState.externalIpUpnp,
         pfState.lanIp,
+        pfState.mappedExternalPort,
         certInfo?.sha256Hex
     ) {
         viewModel.buildMyMeshInviteLink()

@@ -349,7 +349,10 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
     fun buildServerShareLink(includeMeshMetadata: Boolean = false): String {
         val s = settings.value
         val pf = pfManager.state.value
-        val ip = pf.externalIpUpnp ?: pf.externalIpStun ?: pf.lanIp
+        // Never share 0.0.0.0/private WAN placeholders: usable public IP
+        // if we have one, otherwise the LAN IP so same-WiFi clients
+        // (and same-phone Throne/v2rayNG tests) can still connect.
+        val ip = pf.bestExternalIp ?: pf.lanIp
         val pw = _serverPassword.value.ifBlank {
             runCatching { secureStorage.getOrCreateServerPassword() }.getOrDefault("").also {
                 if (it.isNotBlank()) _serverPassword.value = it

@@ -2,6 +2,9 @@ package io.github.i7m7r8.snimesh.core.portforward
 
 import io.github.i7m7r8.snimesh.core.AppLogStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -23,41 +26,49 @@ object StunClient {
     private val servers = listOf(
         "stun.l.google.com" to 19302,
         "stun.cloudflare.com" to 3478,
-        "stun1.l.google.com" to 19302
+        "stun1.l.google.com" to 19302,
+        "stun.sipgate.net" to 3478,
+        "stun.nextcloud.com" to 3478
     )
 
     suspend fun discoverExternalIp(timeoutMs: Int = 2500): String? = withContext(Dispatchers.IO) {
-        val random = SecureRandom()
-        for ((host, port) in servers) {
-            try {
-                val txId = ByteArray(12).also { random.nextBytes(it) }
-                val req = ByteBuffer.allocate(20).apply {
-                    putShort(BINDING_REQUEST.toShort())
-                    putShort(0) // message length
-                    putInt(MAGIC_COOKIE)
-                    put(txId)
-                }.array()
-
-                val serverAddr = InetAddress.getByName(host)
-                DatagramSocket().use { socket ->
-                    socket.soTimeout = timeoutMs
-                    socket.send(DatagramPacket(req, req.size, serverAddr, port))
-
-                    val buf = ByteArray(512)
-                    val packet = DatagramPacket(buf, buf.size)
-                    socket.receive(packet)
-
-                    val ip = parseResponse(packet.data, packet.length, txId)
-                    if (!ip.isNullOrBlank()) {
-                        AppLogStore.info("STUN", "External IP via $host: $ip")
-                        return@withContext ip
-                    }
-                }
-            } catch (e: Exception) {
-                AppLogStore.debug("STUN", "$host:$port failed: ${e.message}")
-            }
+        // Race all servers in parallel: sequential probing took up to
+        // 7.5s and a single blocked UDP path left external IP unknown.
+        coroutineScope {
+            servers.map { (host, port) ->
+                async { queryServer(host, port, timeoutMs) }
+            }.awaitAll().firstOrNull { NetworkInfoProvider.isUsableExternalIpv4(it) }
         }
-        null
+    }
+
+    private fun queryServer(host: String, port: Int, timeoutMs: Int): String? {
+        return try {
+            val txId = ByteArray(12).also { SecureRandom().nextBytes(it) }
+            val req = ByteBuffer.allocate(20).apply {
+                putShort(BINDING_REQUEST.toShort())
+                putShort(0) // message length
+                putInt(MAGIC_COOKIE)
+                put(txId)
+            }.array()
+            val serverAddr = InetAddress.getByName(host)
+            DatagramSocket().use { socket ->
+                socket.soTimeout = timeoutMs
+                socket.send(DatagramPacket(req, req.size, serverAddr, port))
+                val buf = ByteArray(512)
+                val packet = DatagramPacket(buf, buf.size)
+                socket.receive(packet)
+                val ip = parseResponse(packet.data, packet.length, txId)
+                if (NetworkInfoProvider.isUsableExternalIpv4(ip)) {
+                    AppLogStore.info("STUN", "External IP via $host: $ip")
+                    ip
+                } else {
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            AppLogStore.debug("STUN", "$host:$port failed: ${e.message}")
+            null
+        }
     }
 
     private fun parseResponse(data: ByteArray, length: Int, expectedTxId: ByteArray): String? {

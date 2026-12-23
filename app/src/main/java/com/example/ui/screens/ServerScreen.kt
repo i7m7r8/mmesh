@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.i7m7r8.snimesh.R
+import io.github.i7m7r8.snimesh.domain.model.PortForwardState
 import io.github.i7m7r8.snimesh.domain.model.PortMappingPhase
 import io.github.i7m7r8.snimesh.domain.model.ServerPhase
 import io.github.i7m7r8.snimesh.service.SniMeshVpnService
@@ -107,6 +108,7 @@ fun ServerScreen(
         pfState.externalIpStun,
         pfState.externalIpUpnp,
         pfState.lanIp,
+        pfState.mappedExternalPort,
         certInfo?.sha256Hex,
         settings.serverAllowExitTraffic,
         useMeshInviteFormat
@@ -311,8 +313,8 @@ fun ServerScreen(
                         stringResource(R.string.server_external_ip),
                         buildString {
                             append(displayPf.bestExternalIp ?: stringResource(R.string.status_unknown))
-                            if (!displayPf.externalIpStun.isNullOrBlank()) append(" (STUN)")
-                            else if (!displayPf.externalIpUpnp.isNullOrBlank()) append(" (UPnP)")
+                            if (PortForwardState.isUsableExternalIpv4(displayPf.externalIpStun)) append(" (STUN)")
+                            else if (PortForwardState.isUsableExternalIpv4(displayPf.externalIpUpnp)) append(" (UPnP)")
                         }
                     )
                     InfoKvRow(

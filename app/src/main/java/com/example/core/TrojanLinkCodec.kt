@@ -85,6 +85,9 @@ object TrojanLinkCodec {
     fun isValidHost(value: String): Boolean {
         val host = value.trim().removeSurrounding("[", "]")
         if (host.isEmpty() || hasControlChars(host) || host.any { it.isWhitespace() }) return false
+        // Unspecified addresses are never a reachable server (a router
+        // with no WAN IP reports 0.0.0.0 via UPnP; sharing it times out).
+        if (host == "0.0.0.0" || host == "::" || host.startsWith("0.")) return false
         return if (host.contains(":")) isValidIpv6(host) else isValidHostname(host)
     }
 
@@ -142,8 +145,14 @@ object TrojanLinkCodec {
             "type=tcp",
             "sni=${encodeComponent(cleanSni)}",
             "fp=${encodeComponent(cleanFp)}",
-            // Pin present => pinning enforced, insecure never advertised.
-            "allowInsecure=${if (allowInsecure && cleanPin.isEmpty()) "1" else "0"}"
+            // Self-signed hub cert + custom SNI: Xray clients (v2rayNG)
+            // pin via pcs below, but sing-box clients (Throne/NekoBox)
+            // do not understand pcs at all — with allowInsecure=0 they
+            // reject the self-signed cert and the connection times out.
+            // Advertise insecure for them; pcs still pins Xray clients,
+            // and our own parser keeps pin-wins semantics on import.
+            "allowInsecure=${if (allowInsecure || cleanPin.isNotEmpty()) "1" else "0"}",
+            "insecure=${if (allowInsecure || cleanPin.isNotEmpty()) "1" else "0"}"
         )
         if (cleanPin.isNotEmpty()) params.add("pcs=$cleanPin")
         return "trojan://$encPw@$formattedHost:$port?${params.joinToString("&")}#$encLabel"
