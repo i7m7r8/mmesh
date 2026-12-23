@@ -28,6 +28,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37"
 
       - name: Set up Gradle (cache)
         uses: gradle/actions/setup-gradle@v4
@@ -44,7 +46,7 @@ jobs:
         run: bash tools/fetch-cores.sh
 
       - name: Build release APKs (all arch + universal)
-        run: ./gradlew assembleRelease --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Collect APKs
         run: |
