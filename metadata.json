@@ -1,6 +1,0 @@
-{
-  "name": "SniMesh VPN",
-  "description": "Dual-mode Trojan VPN client, server, custom SNI probing, UPnP/NAT-PMP port forwarding, and mesh networking for Android.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
