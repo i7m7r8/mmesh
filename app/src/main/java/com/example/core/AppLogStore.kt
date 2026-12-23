@@ -1,0 +1,40 @@
+package com.example.core
+
+import com.example.domain.model.LogEntry
+import com.example.domain.model.LogLevel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
+
+object AppLogStore {
+    private const val MAX_ENTRIES = 800
+    private val idGen = AtomicLong(1)
+
+    private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
+    val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
+
+    fun append(level: LogLevel, tag: String, message: String) {
+        val entry = LogEntry(
+            id = idGen.getAndIncrement(),
+            timestampMs = System.currentTimeMillis(),
+            level = level,
+            tag = tag,
+            message = message.trim()
+        )
+        _logs.update { current ->
+            val next = current + entry
+            if (next.size > MAX_ENTRIES) next.takeLast(MAX_ENTRIES) else next
+        }
+    }
+
+    fun debug(tag: String, message: String) = append(LogLevel.DEBUG, tag, message)
+    fun info(tag: String, message: String) = append(LogLevel.INFO, tag, message)
+    fun warn(tag: String, message: String) = append(LogLevel.WARNING, tag, message)
+    fun error(tag: String, message: String) = append(LogLevel.ERROR, tag, message)
+
+    fun clear() {
+        _logs.value = emptyList()
+    }
+}

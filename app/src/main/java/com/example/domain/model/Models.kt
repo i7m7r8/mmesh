@@ -1,0 +1,220 @@
+package com.example.domain.model
+
+enum class TlsFingerprint(val value: String, val label: String) {
+    CHROME("chrome", "Chrome"),
+    FIREFOX("firefox", "Firefox"),
+    IOS("ios", "iOS"),
+    RANDOM("random", "Random");
+
+    companion object {
+        fun fromValue(raw: String?): TlsFingerprint =
+            entries.firstOrNull { it.value.equals(raw, ignoreCase = true) } ?: CHROME
+    }
+}
+
+enum class LogLevel(val xrayValue: String, val label: String) {
+    DEBUG("debug", "Debug"),
+    INFO("info", "Info"),
+    WARNING("warning", "Warning"),
+    ERROR("error", "Error"),
+    NONE("none", "None");
+
+    companion object {
+        fun fromValue(raw: String?): LogLevel =
+            entries.firstOrNull { it.xrayValue.equals(raw, ignoreCase = true) } ?: WARNING
+    }
+}
+
+enum class AppLanguage(val code: String) {
+    ENGLISH("en"),
+    BENGALI("bn");
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage =
+            if (code == "bn") BENGALI else ENGLISH
+    }
+}
+
+enum class TunnelPhase {
+    DISCONNECTED,
+    CONNECTING,
+    CONNECTED,
+    STOPPING,
+    ERROR
+}
+
+enum class ServerPhase {
+    STOPPED,
+    STARTING,
+    RUNNING,
+    ERROR
+}
+
+enum class PortMappingPhase {
+    IDLE,
+    PROBING,
+    MAPPED,
+    CGNAT_DETECTED,
+    FAILED
+}
+
+data class ClientProfile(
+    val id: Long = 0,
+    val name: String,
+    val host: String,
+    val port: Int = 8443,
+    val password: String,
+    val sni: String = "",
+    val allowInsecure: Boolean = false,
+    val fingerprint: TlsFingerprint = TlsFingerprint.CHROME,
+    val pinnedCertSha256: String = "",
+    val lastLatencyMs: Long? = null,
+    val lastPingError: String? = null,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+data class MeshNode(
+    val id: Long = 0,
+    val nodeUuid: String,
+    val name: String,
+    val virtualIp: String,
+    val host: String,
+    val port: Int = 8443,
+    val password: String,
+    val sni: String = "",
+    val pinnedCertSha256: String = "",
+    val allowInsecure: Boolean = false,
+    val isHub: Boolean = false,
+    val isExitNode: Boolean = false,
+    val isOnline: Boolean? = null,
+    val latencyMs: Long? = null,
+    val uploadBytes: Long = 0,
+    val downloadBytes: Long = 0,
+    val lastSeenAt: Long? = null
+)
+
+data class SniPreset(
+    val id: Long = 0,
+    val domain: String,
+    val label: String = ""
+)
+
+data class TrafficSample(
+    val timestampMs: Long,
+    val uploadBytesPerSec: Long,
+    val downloadBytesPerSec: Long
+)
+
+data class LogEntry(
+    val id: Long,
+    val timestampMs: Long,
+    val level: LogLevel,
+    val tag: String,
+    val message: String
+)
+
+data class CoreAvailability(
+    val xrayAvailable: Boolean,
+    val xrayVersion: String? = null,
+    val xrayNote: String? = null,
+    val hevTunnelAvailable: Boolean = false,
+    val hevNote: String? = null
+)
+
+data class TunnelRuntimeState(
+    val phase: TunnelPhase = TunnelPhase.DISCONNECTED,
+    val connectedSinceMs: Long? = null,
+    val activeProfileId: Long? = null,
+    val uploadBytesPerSec: Long = 0,
+    val downloadBytesPerSec: Long = 0,
+    val totalUploadBytes: Long = 0,
+    val totalDownloadBytes: Long = 0,
+    val trafficHistory: List<TrafficSample> = emptyList(),
+    val lastError: String? = null
+)
+
+data class PortForwardState(
+    val phase: PortMappingPhase = PortMappingPhase.IDLE,
+    val lanIp: String = "",
+    val externalIpUpnp: String? = null,
+    val externalIpStun: String? = null,
+    val mappedExternalPort: Int? = null,
+    val protocolUsed: String? = null,
+    val isCgnat: Boolean = false,
+    val statusDetail: String? = null,
+    val lastReachabilityOk: Boolean? = null,
+    val lastReachabilityMs: Long? = null,
+    val lastReachabilityError: String? = null,
+    val leaseExpiresAtMs: Long? = null
+) {
+    val bestExternalIp: String?
+        get() = externalIpStun?.takeIf { it.isNotBlank() } ?: externalIpUpnp?.takeIf { it.isNotBlank() }
+}
+
+data class ConnectedClient(
+    val id: String,
+    val remoteAddress: String,
+    val uploadBytes: Long,
+    val downloadBytes: Long,
+    val lastSeenAtMs: Long
+)
+
+data class ServerRuntimeState(
+    val phase: ServerPhase = ServerPhase.STOPPED,
+    val listenPort: Int = 8443,
+    val fallbackPort: Int = 18080,
+    val fallbackActive: Boolean = false,
+    val connectedClients: List<ConnectedClient> = emptyList(),
+    val lastError: String? = null,
+    val portForward: PortForwardState = PortForwardState()
+)
+
+data class TlsCertInfo(
+    val sha256Hex: String,
+    val sha256Colon: String,
+    val subject: String,
+    val validUntilMs: Long,
+    val certPath: String,
+    val keyPath: String
+)
+
+data class SniProbeResult(
+    val ok: Boolean,
+    val latencyMs: Long? = null,
+    val tlsProtocol: String? = null,
+    val cipherSuite: String? = null,
+    val certSha256: String? = null,
+    val error: String? = null
+)
+
+data class InstalledAppInfo(
+    val packageName: String,
+    val label: String
+)
+
+data class AppSettings(
+    val activeProfileId: Long? = null,
+    val customSni: String = "",
+    val allowInsecure: Boolean = false,
+    val fingerprint: TlsFingerprint = TlsFingerprint.CHROME,
+    val pinnedCertSha256: String = "",
+    val splitTunnelEnabled: Boolean = true,
+    val remoteDns: String = "1.1.1.1",
+    val fakeDnsEnabled: Boolean = false,
+    val ipv6Enabled: Boolean = false,
+    val sniffingEnabled: Boolean = true,
+    val useExitNodeId: Long? = null,
+    val excludedPackages: Set<String> = emptySet(),
+    val serverPort: Int = 8443,
+    val serverFallbackPort: Int = 18080,
+    val serverShareSni: String = "www.cloudflare.com",
+    val serverWakeLock: Boolean = false,
+    val serverAllowExitTraffic: Boolean = true,
+    val myNodeName: String = "Android-Node",
+    val myVirtualIp: String = "10.66.0.1",
+    val logLevel: LogLevel = LogLevel.WARNING,
+    val autostartOnBoot: Boolean = true,
+    val autoStartServerOnLaunch: Boolean = true,
+    val darkTheme: Boolean = true,
+    val language: AppLanguage = AppLanguage.ENGLISH
+)

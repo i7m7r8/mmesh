@@ -1,0 +1,256 @@
+package com.example.core.portforward
+
+import android.content.Context
+import com.example.core.AppLogStore
+import com.example.core.SniProbe
+import com.example.domain.model.PortForwardState
+import com.example.domain.model.PortMappingPhase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Coordinates automatic port forwarding (UPnP-IGD -> NAT-PMP -> PCP),
+ * external IP verification via STUN, honest CGNAT detection, lease renewal,
+ * and automatic mapping cleanup when the server stops.
+ */
+class PortForwardManager(private val context: Context) {
+
+    private val upnp = UpnpIgdClient(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var renewalJob: Job? = null
+    private var activeExternalPort: Int? = null
+    private var activeGateway: UpnpGateway? = null
+    private var activeProtocol: String? = null
+
+    private val _state = MutableStateFlow(
+        PortForwardState(lanIp = NetworkInfoProvider.getLocalIpv4Address())
+    )
+    val state: StateFlow<PortForwardState> = _state.asStateFlow()
+
+    suspend fun refreshNetworkAndStun() {
+        val lanIp = NetworkInfoProvider.getLocalIpv4Address()
+        _state.update { it.copy(lanIp = lanIp) }
+        val stunIp = StunClient.discoverExternalIp()
+        val gw = upnp.discoverGateway()
+        val upnpIp = gw?.let { upnp.getExternalIp(it) }
+        val bestExt = stunIp ?: upnpIp
+        val cgnat = isCgnatSituation(upnpIp, stunIp)
+        _state.update { current ->
+            current.copy(
+                lanIp = lanIp,
+                externalIpStun = stunIp ?: current.externalIpStun,
+                externalIpUpnp = upnpIp ?: current.externalIpUpnp,
+                isCgnat = cgnat,
+                phase = if (cgnat && current.phase != PortMappingPhase.MAPPED) {
+                    PortMappingPhase.CGNAT_DETECTED
+                } else {
+                    current.phase
+                },
+                statusDetail = when {
+                    cgnat -> "Router WAN IP ($upnpIp) differs from STUN ($stunIp) or is private/CGNAT"
+                    bestExt != null -> "External IP verified via ${if (stunIp != null) "STUN" else "UPnP"}"
+                    else -> "Could not determine external IP"
+                }
+            )
+        }
+    }
+
+    suspend fun setupMapping(port: Int) {
+        stopRenewalAndCleanup()
+        val lanIp = NetworkInfoProvider.getLocalIpv4Address()
+        _state.update {
+            it.copy(
+                phase = PortMappingPhase.PROBING,
+                lanIp = lanIp,
+                mappedExternalPort = null,
+                protocolUsed = null,
+                statusDetail = "Discovering router gateway..."
+            )
+        }
+
+        val stunIp = StunClient.discoverExternalIp()
+        var mapped = false
+        var upnpIp: String? = null
+        var lastReason = "No UPnP/NAT-PMP/PCP gateway responded"
+
+        // 1. Try UPnP-IGD
+        val gw = upnp.discoverGateway()
+        if (gw != null) {
+            upnpIp = upnp.getExternalIp(gw)
+            if (lanIp.isNotBlank()) {
+                val res = upnp.addPortMapping(gw, lanIp, port, port, LEASE_SECONDS)
+                if (res.isSuccess) {
+                    activeGateway = gw
+                    activeExternalPort = port
+                    activeProtocol = "UPnP-IGD"
+                    mapped = true
+                } else {
+                    lastReason = res.exceptionOrNull()?.message ?: "UPnP AddPortMapping failed"
+                }
+            }
+        }
+
+        // 2. Fallback: NAT-PMP
+        val gatewayIp = NetworkInfoProvider.getGatewayIpv4Address(context)
+        if (!mapped && !gatewayIp.isNullOrBlank()) {
+            val natPmp = NatPmpPcpClient.mapNatPmp(gatewayIp, port, port, LEASE_SECONDS)
+            if (natPmp.isSuccess) {
+                val r = natPmp.getOrThrow()
+                if (upnpIp == null) upnpIp = r.externalIp
+                activeExternalPort = r.externalPort
+                activeProtocol = r.protocol
+                mapped = true
+            } else {
+                // 3. Fallback: PCP
+                if (lanIp.isNotBlank()) {
+                    val pcp = NatPmpPcpClient.mapPcp(gatewayIp, lanIp, port, port, LEASE_SECONDS)
+                    if (pcp.isSuccess) {
+                        val r = pcp.getOrThrow()
+                        if (upnpIp == null) upnpIp = r.externalIp
+                        activeExternalPort = r.externalPort
+                        activeProtocol = r.protocol
+                        mapped = true
+                    } else {
+                        lastReason = pcp.exceptionOrNull()?.message ?: lastReason
+                    }
+                }
+            }
+        }
+
+        val cgnat = isCgnatSituation(upnpIp, stunIp)
+        val leaseExpiry = if (mapped) System.currentTimeMillis() + LEASE_SECONDS * 1000L else null
+        val phase = when {
+            cgnat -> PortMappingPhase.CGNAT_DETECTED
+            mapped -> PortMappingPhase.MAPPED
+            else -> PortMappingPhase.FAILED
+        }
+        _state.update {
+            it.copy(
+                phase = phase,
+                lanIp = lanIp,
+                externalIpUpnp = upnpIp,
+                externalIpStun = stunIp,
+                mappedExternalPort = if (mapped) activeExternalPort else null,
+                protocolUsed = if (mapped) activeProtocol else null,
+                isCgnat = cgnat,
+                leaseExpiresAtMs = leaseExpiry,
+                statusDetail = when {
+                    cgnat -> "CGNAT detected (WAN=${upnpIp ?: "private"}, STUN=${stunIp ?: "unknown"})"
+                    mapped -> "Port $port mapped via $activeProtocol"
+                    else -> lastReason
+                }
+            )
+        }
+
+        if (mapped) {
+            startLeaseRenewal(port, lanIp)
+        }
+    }
+
+    private fun startLeaseRenewal(port: Int, lanIp: String) {
+        renewalJob?.cancel()
+        renewalJob = scope.launch {
+            while (isActive) {
+                delay((LEASE_SECONDS * 1000L) / 2)
+                when (activeProtocol) {
+                    "UPnP-IGD" -> {
+                        val gw = activeGateway ?: break
+                        val res = upnp.addPortMapping(gw, lanIp, port, port, LEASE_SECONDS)
+                        if (res.isSuccess) {
+                            _state.update { it.copy(leaseExpiresAtMs = System.currentTimeMillis() + LEASE_SECONDS * 1000L) }
+                        }
+                    }
+                    "NAT-PMP" -> {
+                        val gwIp = NetworkInfoProvider.getGatewayIpv4Address(context) ?: break
+                        val res = NatPmpPcpClient.mapNatPmp(gwIp, port, port, LEASE_SECONDS)
+                        if (res.isSuccess) {
+                            _state.update { it.copy(leaseExpiresAtMs = System.currentTimeMillis() + LEASE_SECONDS * 1000L) }
+                        }
+                    }
+                    "PCP" -> {
+                        val gwIp = NetworkInfoProvider.getGatewayIpv4Address(context) ?: break
+                        val res = NatPmpPcpClient.mapPcp(gwIp, lanIp, port, port, LEASE_SECONDS)
+                        if (res.isSuccess) {
+                            _state.update { it.copy(leaseExpiresAtMs = System.currentTimeMillis() + LEASE_SECONDS * 1000L) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun stopRenewalAndCleanup() {
+        renewalJob?.cancel()
+        renewalJob = null
+        val gw = activeGateway
+        val port = activeExternalPort
+        val proto = activeProtocol
+        activeGateway = null
+        activeExternalPort = null
+        activeProtocol = null
+
+        if (port != null && proto == "UPnP-IGD" && gw != null) {
+            upnp.deletePortMapping(gw, port)
+        } else if (port != null && proto == "NAT-PMP") {
+            NetworkInfoProvider.getGatewayIpv4Address(context)?.let { gwIp ->
+                NatPmpPcpClient.mapNatPmp(gwIp, port, 0, lifetimeSec = 0)
+            }
+        }
+        _state.update {
+            it.copy(
+                phase = PortMappingPhase.IDLE,
+                mappedExternalPort = null,
+                protocolUsed = null,
+                leaseExpiresAtMs = null,
+                statusDetail = null
+            )
+        }
+    }
+
+    suspend fun testReachability(port: Int) {
+        val targetIp = _state.value.bestExternalIp ?: _state.value.lanIp
+        if (targetIp.isBlank()) {
+            _state.update {
+                it.copy(lastReachabilityOk = false, lastReachabilityError = "No IP address available")
+            }
+            return
+        }
+        AppLogStore.info("Reachability", "Testing TCP $targetIp:$port")
+        val res = SniProbe.tcpPing(targetIp, port, timeoutMs = 4000)
+        res.onSuccess { ms ->
+            AppLogStore.info("Reachability", "OK $targetIp:$port in ${ms}ms")
+            _state.update {
+                it.copy(lastReachabilityOk = true, lastReachabilityMs = ms, lastReachabilityError = null)
+            }
+        }.onFailure { err ->
+            AppLogStore.warn("Reachability", "FAIL $targetIp:$port: ${err.message}")
+            _state.update {
+                it.copy(
+                    lastReachabilityOk = false,
+                    lastReachabilityMs = null,
+                    lastReachabilityError = err.message ?: "Connection refused/timeout"
+                )
+            }
+        }
+    }
+
+    private fun isCgnatSituation(upnpIp: String?, stunIp: String?): Boolean {
+        if (!upnpIp.isNullOrBlank() && NetworkInfoProvider.isPrivateOrCgnatIpv4(upnpIp)) return true
+        if (!stunIp.isNullOrBlank() && NetworkInfoProvider.isCgnatRange(stunIp)) return true
+        if (!upnpIp.isNullOrBlank() && !stunIp.isNullOrBlank() && upnpIp != stunIp) return true
+        return false
+    }
+
+    companion object {
+        private const val LEASE_SECONDS = 3600
+    }
+}

@@ -1,0 +1,197 @@
+<resources>
+    <string name="app_name">SniMesh VPN</string>
+
+    <!-- Navigation -->
+    <string name="nav_client">ক্লায়েন্ট</string>
+    <string name="nav_server">সার্ভার</string>
+    <string name="nav_mesh">মেশ</string>
+    <string name="nav_profiles">প্রোফাইল</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Common -->
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_copy">কপি</string>
+    <string name="action_copied">ক্লিপবোর্ডে কপি হয়েছে</string>
+    <string name="action_share">শেয়ার</string>
+    <string name="action_close">বন্ধ</string>
+    <string name="action_add">যোগ করুন</string>
+    <string name="action_edit">সম্পাদনা</string>
+    <string name="action_refresh">রিফ্রেশ</string>
+    <string name="action_clear">পরিষ্কার করুন</string>
+    <string name="action_import">ইমপোর্ট</string>
+    <string name="action_export">এক্সপোর্ট</string>
+    <string name="action_scan_qr">QR স্ক্যান</string>
+    <string name="action_regenerate">পুনরায় তৈরি</string>
+    <string name="action_duplicate">ডুপ্লিকেট</string>
+    <string name="action_test">পরীক্ষা</string>
+    <string name="status_unknown">অজানা</string>
+    <string name="status_none">নেই</string>
+    <string name="status_error">ত্রুটি</string>
+    <string name="status_online">অনলাইন</string>
+    <string name="status_offline">অফলাইন</string>
+
+    <!-- Core Availability Notice -->
+    <string name="core_missing_title">নেটিভ কোর AAR যুক্ত নেই</string>
+    <string name="core_missing_body">এই বিল্ডে app/libs/-এ libv2ray.aar (AndroidLibXrayLite) বা hev-socks5-tunnel.aar নেই। TLS SNI প্রোব, সার্টিফিকেট তৈরি, HTTP ফলব্যাক সার্ভার, UPnP/NAT-PMP/PCP/STUN, প্রোফাইল, QR টুলস এবং মেশ কনফিগ সম্পূর্ণ সক্রিয় আছে।</string>
+    <string name="core_status_standby_compact">কোর ইঞ্জিন স্ট্যান্ডবাই — বিস্তারিত দেখতে ট্যাপ করুন</string>
+    <string name="core_status_details_action">বিস্তারিত</string>
+    <string name="core_status_details_title">রানটাইম ইঞ্জিন স্ট্যাটাস</string>
+    <string name="core_ready_label">Xray-core প্রস্তুত: %1$s</string>
+    <string name="tunnel_ready_label">hev-socks5-tunnel প্রস্তুত</string>
+    <string name="tunnel_missing_label">hev-socks5-tunnel AAR অনুপস্থিত</string>
+
+    <!-- Home / Client -->
+    <string name="client_status_disconnected">সংযোগ বিচ্ছিন্ন</string>
+    <string name="client_status_connecting">সংযোগ হচ্ছে</string>
+    <string name="client_status_connected">সংযুক্ত</string>
+    <string name="client_status_stopping">বন্ধ হচ্ছে</string>
+    <string name="client_connect">সংযুক্ত করুন</string>
+    <string name="client_disconnect">বিচ্ছিন্ন করুন</string>
+    <string name="client_session_time">সেশন</string>
+    <string name="client_upload">আপলোড</string>
+    <string name="client_download">ডাউনলোড</string>
+    <string name="client_traffic_graph">লাইভ ট্রাফিক</string>
+    <string name="client_no_traffic_yet">কোর থেকে লাইভ ট্রাফিকের অপেক্ষায়</string>
+    <string name="client_current_profile">সক্রিয় প্রোফাইল</string>
+    <string name="client_no_profile">কোনো প্রোফাইল নির্বাচিত নেই। প্রোফাইল ট্যাব থেকে যোগ বা ইমপোর্ট করুন।</string>
+    <string name="client_sni_section">কাস্টম SNI ও TLS</string>
+    <string name="client_sni_hint">কাস্টম SNI ডোমেইন (যেমন www.cloudflare.com)</string>
+    <string name="client_sni_presets">SNI প্রিসেট</string>
+    <string name="client_sni_random">র‍্যান্ডম SNI</string>
+    <string name="client_sni_test">SNI পরীক্ষা</string>
+    <string name="client_sni_add_preset">প্রিসেট যোগ করুন</string>
+    <string name="client_sni_probe_ok">TLS সফল: %1$d ms (%2$s)</string>
+    <string name="client_sni_probe_fail">TLS প্রোব ব্যর্থ: %1$s</string>
+    <string name="client_allow_insecure">অনিরাপদ TLS অনুমোদন</string>
+    <string name="client_allow_insecure_warn">সতর্কতা: এটি সার্টিফিকেট যাচাই এড়িয়ে যায়। SHA-256 পিন সেট থাকলে বন্ধ রাখুন।</string>
+    <string name="client_fingerprint">TLS ফিঙ্গারপ্রিন্ট</string>
+    <string name="client_cert_pin">পিন করা সার্টিফিকেট SHA-256</string>
+    <string name="client_cert_pin_hint">হেক্স SHA-256 ফিঙ্গারপ্রিন্ট (QR/লিংক থেকে স্বয়ংক্রিয় পূরণ)</string>
+    <string name="client_ping_test">পিং পরীক্ষা</string>
+    <string name="client_ping_result">লেটেন্সি: %1$d ms</string>
+    <string name="client_ping_fail">পিং ব্যর্থ: %1$s</string>
+    <string name="client_routing_section">রাউটিং ও টানেল অপশন</string>
+    <string name="client_per_app_proxy">প্রতি-অ্যাপ প্রক্সি</string>
+    <string name="client_per_app_summary">%1$dটি অ্যাপ বাদ দেওয়া হয়েছে</string>
+    <string name="client_split_tunnel">স্প্লিট টানেলিং (LAN ও প্রাইভেট IP বাইপাস)</string>
+    <string name="client_remote_dns">রিমোট DNS</string>
+    <string name="client_fake_dns">FakeDNS</string>
+    <string name="client_ipv6">IPv6 রাউটিং</string>
+    <string name="client_sniffing">ট্রাফিক স্নিফিং</string>
+    <string name="client_use_exit_node">মেশ এক্সিট নোড ব্যবহার করুন</string>
+    <string name="client_kill_switch_title">অলওয়েজ-অন VPN ও কিল সুইচ</string>
+    <string name="client_kill_switch_desc">অলওয়েজ-অন VPN চালু করতে এবং VPN ছাড়া সংযোগ বন্ধ করতে অ্যান্ড্রয়েড VPN সেটিংস খুলুন।</string>
+    <string name="client_open_vpn_settings">VPN সেটিংস খুলুন</string>
+
+    <!-- Server -->
+    <string name="server_title">হাব সার্ভার</string>
+    <string name="server_status_stopped">সার্ভার বন্ধ</string>
+    <string name="server_status_starting">সার্ভার চালু হচ্ছে</string>
+    <string name="server_status_running">সার্ভার চালু আছে</string>
+    <string name="server_start">সার্ভার চালু করুন</string>
+    <string name="server_stop">সার্ভার বন্ধ করুন</string>
+    <string name="server_port_label">লিসেন পোর্ট</string>
+    <string name="server_fallback_port_label">HTTP ফলব্যাক পোর্ট</string>
+    <string name="server_password_label">Trojan পাসওয়ার্ড</string>
+    <string name="server_auto_start_label">হাব সার্ভার ও পোর্ট ফরওয়ার্ড অটো-চালু</string>
+    <string name="server_wakelock_label">CPU জাগ্রত রাখুন (WakeLock)</string>
+    <string name="server_allow_exit_label">মেশ ক্লায়েন্টদের জন্য এক্সিট ট্রাফিক অনুমোদন</string>
+    <string name="server_cert_section">সেল্ফ-সাইন্ড TLS সার্টিফিকেট</string>
+    <string name="server_cert_sha256">SHA-256 ফিঙ্গারপ্রিন্ট</string>
+    <string name="server_cert_valid_until">মেয়াদ: %1$s</string>
+    <string name="server_cert_regen_confirm">পুনরায় তৈরি করলে সার্ভার কী পরিবর্তন হবে এবং ক্লায়েন্টে নতুন পিন আপডেট করতে হবে।</string>
+    <string name="server_cert_generating">ECDSA P-256 সার্টিফিকেট তৈরি হচ্ছে</string>
+    <string name="server_share_section">শেয়ার ও QR আমন্ত্রণ</string>
+    <string name="server_link_standard">ইউনিভার্সাল (v2rayNG / Throne)</string>
+    <string name="server_link_mesh">SniMesh পিন ইনভাইট</string>
+    <string name="server_link_waiting">IP অ্যাড্রেস ও সার্ভার তথ্য প্রস্তুত হচ্ছে...</string>
+    <string name="server_share_sni">আমন্ত্রণ লিংকের ডিফল্ট SNI</string>
+    <string name="server_pf_section">পোর্ট ফরওয়ার্ডিং ও রিচেবিলিটি</string>
+    <string name="server_lan_ip">LAN IP</string>
+    <string name="server_external_ip">এক্সটার্নাল IP (STUN / UPnP)</string>
+    <string name="server_forwarded_port">ফরওয়ার্ড করা পোর্ট</string>
+    <string name="server_mapping_status">ম্যাপিং স্ট্যাটাস</string>
+    <string name="server_mapping_idle">ম্যাপ করা হয়নি</string>
+    <string name="server_mapping_success">সক্রিয় (%1$s)</string>
+    <string name="server_mapping_failed">ব্যর্থ: %1$s</string>
+    <string name="server_mapping_cgnat">CGNAT সনাক্ত হয়েছে</string>
+    <string name="server_cgnat_warning">এই নেটওয়ার্কে ইনবাউন্ড সংযোগ কাজ করবে না কারণ আপনার এক্সটার্নাল IP প্রাইভেট অথবা CGNAT-এর পেছনে। পাবলিক IPv4 থাকলে রাউটারে ম্যানুয়ালি TCP পোর্ট %1$d ফরওয়ার্ড করুন %2$s:%1$d-এ।</string>
+    <string name="server_manual_forward_guide">ম্যানুয়াল রাউটার নিয়ম: TCP | বাহ্যিক %1$d -> অভ্যন্তরীণ %2$s:%1$d</string>
+    <string name="server_test_reachability">রিচেবিলিটি পরীক্ষা</string>
+    <string name="server_refresh_network">নেটওয়ার্ক ও STUN পরীক্ষা</string>
+    <string name="server_reachability_ok">TCP পোর্ট %1$d পৌঁছানো যাচ্ছে (%2$d ms)</string>
+    <string name="server_reachability_fail">TCP পোর্ট %1$d পৌঁছানো যাচ্ছে না: %2$s</string>
+    <string name="server_clients_section">সংযুক্ত ক্লায়েন্ট</string>
+    <string name="server_clients_empty">Xray কোর থেকে কোনো সক্রিয় ক্লায়েন্ট রিপোর্ট হয়নি।</string>
+
+    <!-- Mesh -->
+    <string name="mesh_title">মেশ নেটওয়ার্ক</string>
+    <string name="mesh_subnet_label">সাবনেট: 10.66.0.0/24 (হাব-অ্যান্ড-স্পোক)</string>
+    <string name="mesh_my_node">এই ডিভাইসের পরিচয়</string>
+    <string name="mesh_virtual_ip">ভার্চুয়াল IP: %1$s</string>
+    <string name="mesh_node_name">নোডের নাম</string>
+    <string name="mesh_copy_invite">আমন্ত্রণ লিংক কপি</string>
+    <string name="mesh_show_invite_qr">আমন্ত্রণ QR দেখুন</string>
+    <string name="mesh_nodes_section">পিয়ারসমূহ</string>
+    <string name="mesh_empty">এখনো কোনো মেশ নোড নেই। QR স্ক্যান করুন অথবা trojan:// আমন্ত্রণ লিংক পেস্ট করুন।</string>
+    <string name="mesh_ping_all">সব পিং করুন</string>
+    <string name="mesh_exit_badge">এক্সিট নোড</string>
+    <string name="mesh_hub_badge">হাব</string>
+    <string name="mesh_add_node">নোড যোগ করুন</string>
+    <string name="mesh_paste_link">trojan:// আমন্ত্রণ লিংক পেস্ট করুন</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">প্রোফাইল</string>
+    <string name="profiles_empty">কোনো প্রোফাইল সংরক্ষিত নেই। + বোতামে ট্যাপ করে তৈরি করুন, ক্লিপবোর্ড থেকে ইমপোর্ট করুন বা QR স্ক্যান করুন।</string>
+    <string name="profiles_new">নতুন প্রোফাইল</string>
+    <string name="profiles_import_clipboard">ক্লিপবোর্ড ইমপোর্ট</string>
+    <string name="profiles_test_all">সব পরীক্ষা করুন</string>
+    <string name="profiles_name">প্রোফাইলের নাম</string>
+    <string name="profiles_host">সার্ভার IP / হোস্টনেম</string>
+    <string name="profiles_port">পোর্ট</string>
+    <string name="profiles_password">পাসওয়ার্ড</string>
+    <string name="profiles_sni">কাস্টম SNI</string>
+    <string name="profiles_fp">ফিঙ্গারপ্রিন্ট</string>
+    <string name="profiles_pin">সার্টিফিকেট SHA-256 পিন</string>
+    <string name="profiles_invalid">সঠিক হোস্ট, পোর্ট (1-65535) এবং পাসওয়ার্ড দিন।</string>
+    <string name="profiles_import_invalid">ক্লিপবোর্ডে বৈধ trojan:// লিংক নেই।</string>
+    <string name="profiles_set_active">সক্রিয় করুন</string>
+    <string name="profiles_active_badge">সক্রিয়</string>
+
+    <!-- Logs & Settings -->
+    <string name="settings_title">লগ ও সেটিংস</string>
+    <string name="settings_logs_section">Xray কোর লগ</string>
+    <string name="settings_logs_filter">লগ ফিল্টার করুন</string>
+    <string name="settings_logs_empty">এখনো কোনো কোর লগ রেকর্ড হয়নি।</string>
+    <string name="settings_log_level">লগ লেভেল</string>
+    <string name="settings_app_section">অ্যাপ পছন্দ</string>
+    <string name="settings_theme">থিম</string>
+    <string name="settings_theme_dark">ডার্ক এমেরাল্ড</string>
+    <string name="settings_theme_light">লাইট মিন্ট</string>
+    <string name="settings_language">ভাষা</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা</string>
+    <string name="settings_autostart">বুট হলে সার্ভার/VPN চালু করুন</string>
+    <string name="settings_battery_title">ব্যাটারি অপ্টিমাইজেশন</string>
+    <string name="settings_battery_desc">ব্যাকগ্রাউন্ডে টানেল বন্ধ না হওয়ার জন্য SniMesh VPN-কে ছাড় দিন।</string>
+    <string name="settings_battery_exempt">ব্যাটারি ছাড় সক্রিয় আছে</string>
+    <string name="settings_battery_request">ছাড়ের অনুরোধ করুন</string>
+    <string name="settings_security_section">নিরাপদ স্টোরেজ</string>
+    <string name="settings_security_info">পাসওয়ার্ড এবং TLS প্রাইভেট কী Android Keystore AES-256-GCM মাস্টার কী দিয়ে এনক্রিপ্ট করে সংরক্ষিত হয়।</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_vpn">VPN টানেল স্ট্যাটাস</string>
+    <string name="notif_channel_server">হাব সার্ভার স্ট্যাটাস</string>
+    <string name="notif_vpn_title">SniMesh VPN সংযুক্ত</string>
+    <string name="notif_vpn_speed">আপ %1$s/s  |  ডাউন %2$s/s</string>
+    <string name="notif_server_title">SniMesh হাব চালু</string>
+    <string name="notif_server_body">পোর্ট %1$d-এ লিসেন করছে (TLS Trojan)</string>
+
+    <!-- QR Scanner -->
+    <string name="qr_scanner_title">Trojan QR কোড স্ক্যান</string>
+    <string name="qr_camera_permission_needed">QR কোড স্ক্যান করতে ক্যামেরা অনুমতি প্রয়োজন।</string>
+    <string name="qr_grant_permission">ক্যামেরা অনুমতি দিন</string>
+    <string name="qr_hint">ফ্রেমের ভেতরে trojan:// QR কোড রাখুন</string>
+</resources>

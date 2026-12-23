@@ -1,0 +1,197 @@
+<resources>
+    <string name="app_name">SniMesh VPN</string>
+
+    <!-- Navigation -->
+    <string name="nav_client">Client</string>
+    <string name="nav_server">Server</string>
+    <string name="nav_mesh">Mesh</string>
+    <string name="nav_profiles">Profiles</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied to clipboard</string>
+    <string name="action_share">Share</string>
+    <string name="action_close">Close</string>
+    <string name="action_add">Add</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_import">Import</string>
+    <string name="action_export">Export</string>
+    <string name="action_scan_qr">Scan QR</string>
+    <string name="action_regenerate">Regenerate</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_test">Test</string>
+    <string name="status_unknown">Unknown</string>
+    <string name="status_none">None</string>
+    <string name="status_error">Error</string>
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+
+    <!-- Core Availability Notice -->
+    <string name="core_missing_title">Native core AARs not bundled</string>
+    <string name="core_missing_body">This build does not contain libv2ray.aar (AndroidLibXrayLite) or hev-socks5-tunnel.aar in app/libs/. TLS SNI probe, certificate generation, fallback HTTP server, UPnP/NAT-PMP/PCP/STUN, profiles, QR tools, and mesh config remain fully active.</string>
+    <string name="core_status_standby_compact">Core engine standby — tap for runtime status</string>
+    <string name="core_status_details_action">Details</string>
+    <string name="core_status_details_title">Runtime Engine Status</string>
+    <string name="core_ready_label">Xray-core ready: %1$s</string>
+    <string name="tunnel_ready_label">hev-socks5-tunnel ready</string>
+    <string name="tunnel_missing_label">hev-socks5-tunnel AAR missing</string>
+
+    <!-- Home / Client -->
+    <string name="client_status_disconnected">Disconnected</string>
+    <string name="client_status_connecting">Connecting</string>
+    <string name="client_status_connected">Connected</string>
+    <string name="client_status_stopping">Stopping</string>
+    <string name="client_connect">Connect</string>
+    <string name="client_disconnect">Disconnect</string>
+    <string name="client_session_time">Session</string>
+    <string name="client_upload">Upload</string>
+    <string name="client_download">Download</string>
+    <string name="client_traffic_graph">Live Traffic</string>
+    <string name="client_no_traffic_yet">Waiting for live core traffic</string>
+    <string name="client_current_profile">Active Profile</string>
+    <string name="client_no_profile">No profile selected. Add or import one in Profiles.</string>
+    <string name="client_sni_section">Custom SNI &amp; TLS</string>
+    <string name="client_sni_hint">Custom SNI domain (e.g. www.cloudflare.com)</string>
+    <string name="client_sni_presets">SNI Presets</string>
+    <string name="client_sni_random">Random SNI</string>
+    <string name="client_sni_test">Test SNI</string>
+    <string name="client_sni_add_preset">Add preset</string>
+    <string name="client_sni_probe_ok">TLS OK in %1$d ms (%2$s)</string>
+    <string name="client_sni_probe_fail">TLS probe failed: %1$s</string>
+    <string name="client_allow_insecure">Allow insecure TLS</string>
+    <string name="client_allow_insecure_warn">Warning: skips certificate chain validation. Keep disabled when a certificate SHA-256 pin is set.</string>
+    <string name="client_fingerprint">TLS Fingerprint</string>
+    <string name="client_cert_pin">Pinned Certificate SHA-256</string>
+    <string name="client_cert_pin_hint">Hex SHA-256 fingerprint (auto-filled from QR/link)</string>
+    <string name="client_ping_test">Ping Test</string>
+    <string name="client_ping_result">Latency: %1$d ms</string>
+    <string name="client_ping_fail">Ping failed: %1$s</string>
+    <string name="client_routing_section">Routing &amp; Tunnel Options</string>
+    <string name="client_per_app_proxy">Per-App Proxy</string>
+    <string name="client_per_app_summary">%1$d apps excluded</string>
+    <string name="client_split_tunnel">Split tunneling (bypass LAN &amp; private IPs)</string>
+    <string name="client_remote_dns">Remote DNS</string>
+    <string name="client_fake_dns">FakeDNS</string>
+    <string name="client_ipv6">IPv6 routing</string>
+    <string name="client_sniffing">Traffic sniffing</string>
+    <string name="client_use_exit_node">Use mesh exit node</string>
+    <string name="client_kill_switch_title">Always-on VPN &amp; Kill Switch</string>
+    <string name="client_kill_switch_desc">Open Android VPN settings to enable Always-on VPN and block connections without VPN.</string>
+    <string name="client_open_vpn_settings">Open VPN settings</string>
+
+    <!-- Server -->
+    <string name="server_title">Hub Server</string>
+    <string name="server_status_stopped">Server Stopped</string>
+    <string name="server_status_starting">Starting Server</string>
+    <string name="server_status_running">Server Running</string>
+    <string name="server_start">Start Server</string>
+    <string name="server_stop">Stop Server</string>
+    <string name="server_port_label">Listen Port</string>
+    <string name="server_fallback_port_label">HTTP Fallback Port</string>
+    <string name="server_password_label">Trojan Password</string>
+    <string name="server_auto_start_label">Auto-start Hub Server &amp; Port Forward</string>
+    <string name="server_wakelock_label">Keep CPU awake (WakeLock)</string>
+    <string name="server_allow_exit_label">Allow exit traffic for mesh clients</string>
+    <string name="server_cert_section">Self-Signed TLS Certificate</string>
+    <string name="server_cert_sha256">SHA-256 Fingerprint</string>
+    <string name="server_cert_valid_until">Valid until: %1$s</string>
+    <string name="server_cert_regen_confirm">Regenerating replaces the server key and requires updating clients with the new certificate pin.</string>
+    <string name="server_cert_generating">Generating ECDSA P-256 certificate</string>
+    <string name="server_share_section">Share &amp; QR Invite</string>
+    <string name="server_link_standard">Universal (v2rayNG / Throne)</string>
+    <string name="server_link_mesh">SniMesh Pin Invite</string>
+    <string name="server_link_waiting">Waiting for IP address and server credentials...</string>
+    <string name="server_share_sni">Default SNI for Invite Link</string>
+    <string name="server_pf_section">Port Forwarding &amp; Reachability</string>
+    <string name="server_lan_ip">LAN IP</string>
+    <string name="server_external_ip">External IP (STUN / UPnP)</string>
+    <string name="server_forwarded_port">Forwarded Port</string>
+    <string name="server_mapping_status">Mapping Status</string>
+    <string name="server_mapping_idle">Not mapped</string>
+    <string name="server_mapping_success">Active (%1$s)</string>
+    <string name="server_mapping_failed">Failed: %1$s</string>
+    <string name="server_mapping_cgnat">CGNAT Detected</string>
+    <string name="server_cgnat_warning">Inbound connections will not work on this network because your external IP is private or shared behind carrier-grade NAT. Forward TCP port %1$d to %2$s:%1$d manually in your router if you have a public IPv4 address.</string>
+    <string name="server_manual_forward_guide">Manual Router Rule: Protocol TCP | External %1$d -> Internal %2$s:%1$d</string>
+    <string name="server_test_reachability">Test Reachability</string>
+    <string name="server_refresh_network">Check Network &amp; STUN</string>
+    <string name="server_reachability_ok">TCP port %1$d reachable (%2$d ms)</string>
+    <string name="server_reachability_fail">TCP port %1$d unreachable: %2$s</string>
+    <string name="server_clients_section">Connected Clients</string>
+    <string name="server_clients_empty">No active clients reported by Xray core.</string>
+
+    <!-- Mesh -->
+    <string name="mesh_title">Mesh Network</string>
+    <string name="mesh_subnet_label">Subnet: 10.66.0.0/24 (Hub-and-Spoke)</string>
+    <string name="mesh_my_node">This Device Identity</string>
+    <string name="mesh_virtual_ip">Virtual IP: %1$s</string>
+    <string name="mesh_node_name">Node Name</string>
+    <string name="mesh_copy_invite">Copy Invite Link</string>
+    <string name="mesh_show_invite_qr">Show Invite QR</string>
+    <string name="mesh_nodes_section">Peers</string>
+    <string name="mesh_empty">No mesh nodes yet. Scan a QR code or paste a trojan:// invite link to add peers.</string>
+    <string name="mesh_ping_all">Ping All</string>
+    <string name="mesh_exit_badge">Exit Node</string>
+    <string name="mesh_hub_badge">Hub</string>
+    <string name="mesh_add_node">Add Node</string>
+    <string name="mesh_paste_link">Paste trojan:// invite link</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_empty">No profiles saved yet. Tap + to create one, import from clipboard, or scan a QR code.</string>
+    <string name="profiles_new">New Profile</string>
+    <string name="profiles_import_clipboard">Import Clipboard</string>
+    <string name="profiles_test_all">Test All</string>
+    <string name="profiles_name">Profile Name</string>
+    <string name="profiles_host">Server IP / Hostname</string>
+    <string name="profiles_port">Port</string>
+    <string name="profiles_password">Password</string>
+    <string name="profiles_sni">Custom SNI</string>
+    <string name="profiles_fp">Fingerprint</string>
+    <string name="profiles_pin">Cert SHA-256 Pin</string>
+    <string name="profiles_invalid">Enter a valid host, port (1-65535), and password.</string>
+    <string name="profiles_import_invalid">Clipboard does not contain a valid trojan:// link.</string>
+    <string name="profiles_set_active">Set Active</string>
+    <string name="profiles_active_badge">Active</string>
+
+    <!-- Logs & Settings -->
+    <string name="settings_title">Logs &amp; Settings</string>
+    <string name="settings_logs_section">Xray Core Logs</string>
+    <string name="settings_logs_filter">Filter logs</string>
+    <string name="settings_logs_empty">No core logs recorded yet.</string>
+    <string name="settings_log_level">Log Level</string>
+    <string name="settings_app_section">App Preferences</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark Emerald</string>
+    <string name="settings_theme_light">Light Mint</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা (Bengali)</string>
+    <string name="settings_autostart">Start server/VPN on boot</string>
+    <string name="settings_battery_title">Battery Optimization</string>
+    <string name="settings_battery_desc">Exempt SniMesh VPN so Android does not stop the tunnel in the background.</string>
+    <string name="settings_battery_exempt">Battery exemption active</string>
+    <string name="settings_battery_request">Request Exemption</string>
+    <string name="settings_security_section">Security Storage</string>
+    <string name="settings_security_info">Passwords and TLS private keys are encrypted with an Android Keystore AES-256-GCM master key in app-private storage.</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_vpn">VPN Tunnel Status</string>
+    <string name="notif_channel_server">Hub Server Status</string>
+    <string name="notif_vpn_title">SniMesh VPN Connected</string>
+    <string name="notif_vpn_speed">Up %1$s/s  |  Down %2$s/s</string>
+    <string name="notif_server_title">SniMesh Hub Running</string>
+    <string name="notif_server_body">Listening on port %1$d (TLS Trojan)</string>
+
+    <!-- QR Scanner -->
+    <string name="qr_scanner_title">Scan Trojan QR Code</string>
+    <string name="qr_camera_permission_needed">Camera permission is required to scan QR codes.</string>
+    <string name="qr_grant_permission">Grant Camera Permission</string>
+    <string name="qr_hint">Align a trojan:// QR code inside the frame</string>
+</resources>
