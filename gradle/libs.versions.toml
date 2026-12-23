@@ -1,5 +1,7 @@
 [versions]
-agp = "9.1.1"
+# AGP 9.4+ is required to compile against API 37.2 (minorApiLevel = 2);
+# AGP 9.1.1 supports at most API 37.0, which failed CI run #9 at assembleRelease.
+agp = "9.4.1"
 coreKtx = "1.18.0"
 lifecycleRuntimeKtx = "2.8.7"
 lifecycleViewmodelCompose = "2.8.7"
