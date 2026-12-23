@@ -3,7 +3,7 @@
 # Keep gomobile Xray-core bindings (libv2ray.aar)
 -keep class libv2ray.** { *; }
 -keep class go.** { *; }
--keepinterface libv2ray.** { *; }
+-keep interface libv2ray.** { *; }
 
 # Keep hev-socks5-tunnel JNI bridge
 -keep class hev.htproxy.** { *; }
