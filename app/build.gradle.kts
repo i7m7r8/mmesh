@@ -24,7 +24,10 @@ android {
 
   defaultConfig {
     applicationId = "io.github.i7m7r8.snimesh"
-    minSdk = 26
+    // hev-socks5-tunnel.aar declares minSdk 29; manifest merger rejects 26
+    // (CI run #10). Overriding would install on API 26-28 with a tunnel core
+    // that may not run there, so the floor is honest: Android 10+.
+    minSdk = 29
     targetSdk = 35
     versionCode = 1
     versionName = "1.0.0"
