@@ -402,7 +402,7 @@ object XrayConfigBuilder {
                         put(
                             "tlsSettings",
                             JSONObject().apply {
-                                put("alpn", JSONArray().put("http/1.1"))
+                                put("alpn", JSONArray().put("h2").put("http/1.1"))
                                 put("rejectUnknownSni", false)
                                 put(
                                     "certificates",

@@ -55,15 +55,24 @@ class FallbackHttpServer {
     }
 
     private fun handleClient(socket: Socket) {
+        // Never let a stalled/reset probe kill the process: an uncaught
+        // exception in this launch (e.g. SocketTimeoutException when a
+        // wrong-password Trojan stream sends no blank line) would crash
+        // the app and the Xray server with it.
+        try {
         socket.use { s ->
             s.soTimeout = 4000
             val reader = BufferedReader(InputStreamReader(s.getInputStream()))
             // Consume request line and headers safely
             var lineCount = 0
-            while (lineCount < 64) {
-                val line = reader.readLine() ?: break
-                if (line.isEmpty()) break
-                lineCount++
+            try {
+                while (lineCount < 64) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    lineCount++
+                }
+            } catch (_: Exception) {
+                // Stalled/binary probe: still answer with the decoy page.
             }
             val body = STATIC_HTML.toByteArray(Charsets.UTF_8)
             val responseHeader = buildString {
@@ -79,6 +88,9 @@ class FallbackHttpServer {
             out.write(responseHeader)
             out.write(body)
             out.flush()
+        }
+        } catch (e: Exception) {
+            AppLogStore.debug("FallbackHTTP", "Client closed: ${e.message}")
         }
     }
 
