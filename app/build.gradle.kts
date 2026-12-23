@@ -20,7 +20,7 @@ gradle.taskGraph.whenReady {
 
 android {
   namespace = "io.github.i7m7r8.snimesh"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
     applicationId = "io.github.i7m7r8.snimesh"
