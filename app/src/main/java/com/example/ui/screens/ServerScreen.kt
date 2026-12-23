@@ -343,7 +343,7 @@ fun ServerScreen(
                         stringResource(R.string.server_mapping_status),
                         when (displayPf.phase) {
                             PortMappingPhase.IDLE -> stringResource(R.string.server_mapping_idle)
-                            PortMappingPhase.PROBING -> "Probing gateway..."
+                            PortMappingPhase.PROBING -> stringResource(R.string.server_mapping_probing)
                             PortMappingPhase.MAPPED -> stringResource(
                                 R.string.server_mapping_success,
                                 displayPf.protocolUsed ?: "UPnP"
@@ -541,6 +541,23 @@ fun ServerScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     )
+                    val scopeText = when {
+                        pfState.shareHostIsLanOnly -> stringResource(R.string.server_link_lan_only)
+                        pfState.bestExternalIp == null && pfState.globalIpv6.isBlank() ->
+                            stringResource(R.string.server_link_scope_unknown)
+                        pfState.mappedExternalPort == null && pfState.globalIpv6.isBlank() -> stringResource(
+                            R.string.server_link_scope_unmapped, settings.serverPort
+                        )
+                        else -> null
+                    }
+                    if (scopeText != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = scopeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),

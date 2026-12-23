@@ -38,33 +38,37 @@ object StunClient {
         "stun.nextcloud.com" to 3478
     )
 
-    suspend fun discoverExternalIp(timeoutMs: Int = 2500): String? = withContext(Dispatchers.IO) {
-        // Race all servers in parallel: sequential probing took up to
-        // 7.5s and a single blocked UDP path left external IP unknown.
-        coroutineScope {
-            servers.map { (host, port) ->
-                async { queryServer(host, port, timeoutMs) }
-            }.awaitAll().firstOrNull { NetworkInfoProvider.isUsableExternalIpv4(it) }
-        }
-    }
+    suspend fun discoverExternalIp(timeoutMs: Int = 2500): String? =
+        discoverExternalIps(timeoutMs).firstOrNull()
 
     /**
-     * All distinct usable external IPv4s seen across servers. More than
-     * one distinct address (device log: 103.234.202.12/.13/.15) proves a
-     * CGNAT egress pool — inbound to any of them is impossible, however
-     * public they look.
+     * All distinct usable external IPs seen in one round. More than one
+     * distinct address (device log: 103.234.202.15/.13/.12 from different
+     * STUN servers) is CGNAT-pool egress: there is no single public IP
+     * that inbound traffic can reach, however "public" each looks.
+     * Logs one summary line per round, never one line per server.
      */
-    suspend fun discoverExternalIps(timeoutMs: Int = 2500): List<String> =
-        withContext(Dispatchers.IO) {
-            coroutineScope {
-                servers.map { (host, port) ->
-                    async { queryServer(host, port, timeoutMs) }
-                }.awaitAll()
-                    .filter { NetworkInfoProvider.isUsableExternalIpv4(it) }
-                    .filterNotNull()
-                    .distinct()
-            }
+    suspend fun discoverExternalIps(timeoutMs: Int = 2500): List<String> = withContext(Dispatchers.IO) {
+        val results = coroutineScope {
+            servers.map { (host, port) ->
+                async { queryServer(host, port, timeoutMs) }
+            }.awaitAll()
         }
+        val ips = results.filterNotNull()
+            .filter { NetworkInfoProvider.isUsableExternalIpv4(it) }
+            .distinct()
+        if (ips.isNotEmpty()) {
+            AppLogStore.info(
+                "STUN",
+                if (ips.size == 1) "External IP: ${ips[0]}"
+                else "External IPs vary (${ips.joinToString(", ")}) — CGNAT pool egress"
+            )
+        } else {
+            AppLogStore.debug("STUN", "No STUN server answered (${results.size} tried)")
+        }
+        ips
+    }
+
 
     private fun queryServer(host: String, port: Int, timeoutMs: Int): String? {
         return try {
@@ -82,16 +86,10 @@ object StunClient {
                 val buf = ByteArray(512)
                 val packet = DatagramPacket(buf, buf.size)
                 socket.receive(packet)
-                val ip = parseResponse(packet.data, packet.length, txId)
-                if (NetworkInfoProvider.isUsableExternalIpv4(ip)) {
-                    AppLogStore.info("STUN", "External IP via $host: $ip")
-                    ip
-                } else {
-                    null
-                }
+                parseResponse(packet.data, packet.length, txId)
+                    ?.takeIf { NetworkInfoProvider.isUsableExternalIpv4(it) }
             }
         } catch (e: Exception) {
-            AppLogStore.debug("STUN", "$host:$port failed: ${e.message}")
             null
         }
     }

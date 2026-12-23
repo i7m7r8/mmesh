@@ -148,8 +148,15 @@ data class PortForwardState(
     val lastReachabilityMs: Long? = null,
     val lastReachabilityError: String? = null,
     val leaseExpiresAtMs: Long? = null,
-    val globalIpv6: String = ""
+    val globalIpv6: String = "",
+    /** Distinct STUN egress IPs in the last round; >1 = CGNAT pool. */
+    val stunObservedIps: List<String> = emptyList(),
+    /** Router reported no WAN IP (0.0.0.0/private/unknown). */
+    val wanIpUnknown: Boolean = false
 ) {
+    val shareHostIsLanOnly: Boolean
+        get() = worldwidePath == WorldwidePath.LAN_ONLY
+
     /**
      * Which worldwide path is actually available right now. Never claim
      * worldwide on a LAN-only/CGNAT link.

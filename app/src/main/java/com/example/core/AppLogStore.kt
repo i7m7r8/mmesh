@@ -15,7 +15,16 @@ object AppLogStore {
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
 
+    @Volatile private var lastKey: String = ""
+    @Volatile private var lastAtMs: Long = 0L
+
     fun append(level: LogLevel, tag: String, message: String) {
+        // Collapse identical repeats within 10s (STUN/reachability spam).
+        val key = "$tag|${message.trim()}"
+        val now = System.currentTimeMillis()
+        if (key == lastKey && now - lastAtMs < 10_000L) return
+        lastKey = key
+        lastAtMs = now
         val entry = LogEntry(
             id = idGen.getAndIncrement(),
             timestampMs = System.currentTimeMillis(),
