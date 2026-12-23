@@ -210,6 +210,9 @@ data class AppSettings(
     val serverShareSni: String = "www.cloudflare.com",
     val serverWakeLock: Boolean = false,
     val serverAllowExitTraffic: Boolean = true,
+    // Explicit opt-in only: Trojan clients may reach the hub's LAN/private
+    // ranges. Default false = LAN-pivot/SSRF block in server routing.
+    val serverAllowLanAccess: Boolean = false,
     val myNodeName: String = "Android-Node",
     val myVirtualIp: String = "10.66.0.1",
     val logLevel: LogLevel = LogLevel.WARNING,

@@ -37,6 +37,7 @@ class SettingsRepository(private val context: Context) {
         val SERVER_SHARE_SNI = stringPreferencesKey("server_share_sni")
         val SERVER_WAKELOCK = booleanPreferencesKey("server_wakelock")
         val SERVER_ALLOW_EXIT = booleanPreferencesKey("server_allow_exit")
+        val SERVER_ALLOW_LAN = booleanPreferencesKey("server_allow_lan")
         val MY_NODE_NAME = stringPreferencesKey("my_node_name")
         val MY_VIRTUAL_IP = stringPreferencesKey("my_virtual_ip")
         val LOG_LEVEL = stringPreferencesKey("log_level")
@@ -65,6 +66,7 @@ class SettingsRepository(private val context: Context) {
             serverShareSni = prefs[Keys.SERVER_SHARE_SNI] ?: "www.cloudflare.com",
             serverWakeLock = prefs[Keys.SERVER_WAKELOCK] ?: false,
             serverAllowExitTraffic = prefs[Keys.SERVER_ALLOW_EXIT] ?: true,
+            serverAllowLanAccess = prefs[Keys.SERVER_ALLOW_LAN] ?: false,
             myNodeName = prefs[Keys.MY_NODE_NAME] ?: "Android-Node",
             myVirtualIp = prefs[Keys.MY_VIRTUAL_IP] ?: "10.66.0.1",
             logLevel = LogLevel.fromValue(prefs[Keys.LOG_LEVEL]),
@@ -95,6 +97,7 @@ class SettingsRepository(private val context: Context) {
                 serverShareSni = prefs[Keys.SERVER_SHARE_SNI] ?: "www.cloudflare.com",
                 serverWakeLock = prefs[Keys.SERVER_WAKELOCK] ?: false,
                 serverAllowExitTraffic = prefs[Keys.SERVER_ALLOW_EXIT] ?: true,
+            serverAllowLanAccess = prefs[Keys.SERVER_ALLOW_LAN] ?: false,
                 myNodeName = prefs[Keys.MY_NODE_NAME] ?: "Android-Node",
                 myVirtualIp = prefs[Keys.MY_VIRTUAL_IP] ?: "10.66.0.1",
                 logLevel = LogLevel.fromValue(prefs[Keys.LOG_LEVEL]),
@@ -121,6 +124,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SERVER_SHARE_SNI] = next.serverShareSni
             prefs[Keys.SERVER_WAKELOCK] = next.serverWakeLock
             prefs[Keys.SERVER_ALLOW_EXIT] = next.serverAllowExitTraffic
+            prefs[Keys.SERVER_ALLOW_LAN] = next.serverAllowLanAccess
             prefs[Keys.MY_NODE_NAME] = next.myNodeName
             prefs[Keys.MY_VIRTUAL_IP] = next.myVirtualIp
             prefs[Keys.LOG_LEVEL] = next.logLevel.xrayValue

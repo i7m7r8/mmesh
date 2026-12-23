@@ -401,7 +401,8 @@ private fun ProfileEditorDialog(
                 }
                 SettingSwitchRow(
                     title = stringResource(R.string.client_allow_insecure),
-                    checked = allowInsecure,
+                    // A pin always wins: insecure shows off while a pin is set.
+                    checked = allowInsecure && TrojanLinkCodec.normalizePin(pin).isEmpty(),
                     onCheckedChange = { allowInsecure = it }
                 )
                 errorMsg?.let {
@@ -412,7 +413,13 @@ private fun ProfileEditorDialog(
         confirmButton = {
             Button(onClick = {
                 val parsedPort = port.toIntOrNull()
-                if (host.isBlank() || parsedPort == null || parsedPort !in 1..65535 || password.isBlank()) {
+                val cleanPin = TrojanLinkCodec.normalizePin(pin)
+                val valid = TrojanLinkCodec.isValidHost(host.trim()) &&
+                    parsedPort != null && parsedPort in 1..65535 &&
+                    password.isNotBlank() && !TrojanLinkCodec.hasControlChars(password) &&
+                    (sni.isBlank() || TrojanLinkCodec.isValidSni(sni.trim())) &&
+                    (cleanPin.isEmpty() || TrojanLinkCodec.isValidPin(cleanPin))
+                if (!valid) {
                     errorMsg = invalidText
                 } else {
                     onSave(
@@ -422,10 +429,10 @@ private fun ProfileEditorDialog(
                             host = host.trim(),
                             port = parsedPort,
                             password = password,
-                            sni = sni.trim(),
-                            allowInsecure = allowInsecure,
+                            sni = sni.trim().lowercase(),
+                            allowInsecure = allowInsecure && cleanPin.isEmpty(),
                             fingerprint = fp,
-                            pinnedCertSha256 = pin.replace(":", "").trim().lowercase()
+                            pinnedCertSha256 = cleanPin
                         )
                     )
                 }

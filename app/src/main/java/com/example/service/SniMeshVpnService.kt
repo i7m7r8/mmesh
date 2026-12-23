@@ -19,6 +19,8 @@ import io.github.i7m7r8.snimesh.R
 import io.github.i7m7r8.snimesh.SniMeshApp
 import io.github.i7m7r8.snimesh.core.AppLogStore
 import io.github.i7m7r8.snimesh.core.HevTunnelBridge
+import io.github.i7m7r8.snimesh.core.SniProbe
+import io.github.i7m7r8.snimesh.core.TrojanLinkCodec
 import io.github.i7m7r8.snimesh.core.XrayConfigBuilder
 import io.github.i7m7r8.snimesh.core.XrayCoreBridge
 import io.github.i7m7r8.snimesh.domain.model.TrafficSample
@@ -131,13 +133,92 @@ class SniMeshVpnService : VpnService() {
             return
         }
 
-        val exitNode = settings.useExitNodeId?.let { exitId ->
+        var exitNode = settings.useExitNodeId?.let { exitId ->
             app.repository.getAllMeshNodes().firstOrNull { it.id == exitId }
+        }
+        var effectiveProfile = profile
+
+        // Current Xray-core removed allowInsecure (config is rejected), so an
+        // allow-insecure profile with no pin cannot be passed through. Instead
+        // capture the server certificate once, pin it (trust-on-first-use) and
+        // persist the pin: later connects are strictly pinned, and a changed
+        // cert fails instead of being silently accepted. A pin that is already
+        // known always wins and this path never runs.
+        val knownPin = if (exitNode != null) {
+            TrojanLinkCodec.normalizePin(exitNode.pinnedCertSha256)
+                .takeIf { TrojanLinkCodec.isValidPin(it) }.orEmpty()
+        } else {
+            TrojanLinkCodec.normalizePin(settings.pinnedCertSha256)
+                .takeIf { TrojanLinkCodec.isValidPin(it) }
+                ?: TrojanLinkCodec.normalizePin(profile.pinnedCertSha256)
+                    .takeIf { TrojanLinkCodec.isValidPin(it) }
+                ?: ""
+        }
+        val insecureRequested = if (exitNode != null) {
+            exitNode.allowInsecure
+        } else {
+            settings.allowInsecure || profile.allowInsecure
+        }
+        var effectivePin = knownPin
+        if (knownPin.isEmpty() && insecureRequested) {
+            val targetHost = exitNode?.host?.ifBlank { profile.host } ?: profile.host
+            val targetPort = exitNode?.port ?: profile.port
+            val targetSni = (exitNode?.sni?.ifBlank { null }
+                ?: settings.customSni.ifBlank { profile.sni }
+                    .ifBlank { profile.host })
+            val probe = SniProbe.probeTls(
+                host = targetHost,
+                port = targetPort,
+                customSni = targetSni,
+                allowInsecure = true
+            )
+            val captured = probe.certSha256
+                ?.let { TrojanLinkCodec.normalizePin(it) }
+                ?.takeIf { TrojanLinkCodec.isValidPin(it) }
+            if (captured == null) {
+                val msg = "Could not fetch server certificate to pin " +
+                    "(${probe.error ?: "no certificate"}). " +
+                    "Current Xray-core has no allowInsecure; import a link with pcs= pin."
+                AppLogStore.error("VPN", msg)
+                ServiceStateBus.updateTunnel {
+                    it.copy(phase = TunnelPhase.ERROR, lastError = msg)
+                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
+            effectivePin = captured
+            AppLogStore.warn(
+                "VPN",
+                "Pinned server certificate on first use (TOFU) for $targetHost:$targetPort; " +
+                    "future cert changes will be rejected"
+            )
+            if (exitNode != null) {
+                val updated = exitNode.copy(
+                    pinnedCertSha256 = captured,
+                    allowInsecure = false
+                )
+                runCatching { app.repository.saveMeshNode(updated) }
+                exitNode = updated
+            } else {
+                val updated = profile.copy(
+                    pinnedCertSha256 = captured,
+                    allowInsecure = false
+                )
+                runCatching { app.repository.saveProfile(updated) }
+                effectiveProfile = updated
+                runCatching {
+                    app.settingsRepository.update {
+                        it.copy(pinnedCertSha256 = captured, allowInsecure = false)
+                    }
+                }
+            }
         }
 
         val configJson = XrayConfigBuilder.buildClientConfig(
-            profile = profile,
+            profile = effectiveProfile,
             settings = settings,
+            effectivePin = effectivePin,
             exitNode = exitNode
         )
 

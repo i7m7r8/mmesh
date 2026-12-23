@@ -58,11 +58,22 @@ object NatPmpPcpClient {
                 val opcode = bb.get().toInt() and 0xFF
                 val resultCode = bb.short.toInt() and 0xFFFF
                 bb.int // epoch
-                bb.short // internal port
+                val echoedInternal = bb.short.toInt() and 0xFFFF
                 val mappedExt = bb.short.toInt() and 0xFFFF
                 val lifetime = bb.int
                 if (version != 0 || opcode != 130 || resultCode != 0) {
                     return@withContext Result.failure(IllegalStateException("NAT-PMP code=$resultCode"))
+                }
+                // Gateway confirmation must echo our internal port and grant
+                // a real external port + lease (deletion uses lifetime 0).
+                if (echoedInternal != internalPort ||
+                    (lifetimeSec > 0 && (mappedExt == 0 || lifetime <= 0))
+                ) {
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            "NAT-PMP reply did not confirm mapping (internal=$echoedInternal ext=$mappedExt lease=$lifetime)"
+                        )
+                    )
                 }
                 AppLogStore.info("NAT-PMP", "Mapped TCP $mappedExt -> :$internalPort (lease ${lifetime}s)")
                 Result.success(
@@ -149,10 +160,11 @@ object NatPmpPcpClient {
                 val assignedLifetime = r.int
                 r.int // epoch
                 r.position(r.position() + 12) // reserved header
-                r.position(r.position() + 12) // nonce
-                r.get() // protocol
+                val echoedNonce = ByteArray(12)
+                r.get(echoedNonce)
+                val protocol = r.get().toInt() and 0xFF
                 r.position(r.position() + 3) // reserved
-                r.short // internal port
+                val echoedInternal = r.short.toInt() and 0xFFFF
                 val assignedExtPort = r.short.toInt() and 0xFFFF
                 val extIpBytes = ByteArray(16)
                 r.get(extIpBytes)
@@ -160,6 +172,16 @@ object NatPmpPcpClient {
 
                 if (version != 2 || opcode != 0x81 || resultCode != 0) {
                     return@withContext Result.failure(IllegalStateException("PCP code=$resultCode"))
+                }
+                if (!echoedNonce.contentEquals(nonce) || protocol != 6 ||
+                    echoedInternal != internalPort ||
+                    (lifetimeSec > 0 && (assignedExtPort == 0 || assignedLifetime <= 0))
+                ) {
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            "PCP reply did not confirm mapping (internal=$echoedInternal ext=$assignedExtPort lease=$assignedLifetime)"
+                        )
+                    )
                 }
                 AppLogStore.info("PCP", "Mapped TCP $assignedExtPort -> $localIp:$internalPort (lease ${assignedLifetime}s)")
                 Result.success(

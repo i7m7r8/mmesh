@@ -24,24 +24,37 @@ object SniProbe {
         port: Int,
         customSni: String,
         expectedPinSha256: String = "",
-        allowInsecure: Boolean = true,
+        // Secure default: callers must explicitly opt into insecure probing.
+        // A non-blank pin always overrides this and is strictly enforced.
+        allowInsecure: Boolean = false,
         timeoutMs: Int = 5000
     ): SniProbeResult = withContext(Dispatchers.IO) {
-        val cleanHost = host.trim()
+        val cleanHost = host.trim().removeSurrounding("[", "]")
         val cleanSni = customSni.trim().ifBlank { cleanHost }
-        if (cleanHost.isEmpty() || port !in 1..65535) {
+        if (!TrojanLinkCodec.isValidHost(cleanHost) || port !in 1..65535) {
             return@withContext SniProbeResult(ok = false, error = "Invalid host or port")
+        }
+        if (!TrojanLinkCodec.isValidSni(cleanSni)) {
+            return@withContext SniProbeResult(ok = false, error = "Invalid SNI hostname")
         }
 
         val capturedLeafCert = arrayOfNulls<X509Certificate>(1)
-        val cleanPin = expectedPinSha256.replace(":", "").trim().lowercase()
+        val cleanPin = TrojanLinkCodec.normalizePin(expectedPinSha256)
+        if (cleanPin.isNotEmpty() && !TrojanLinkCodec.isValidPin(cleanPin)) {
+            return@withContext SniProbeResult(ok = false, error = "Invalid certificate pin")
+        }
 
         val trustManager = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
             override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
                 val leaf = chain?.firstOrNull()
                 capturedLeafCert[0] = leaf
-                if (cleanPin.isNotBlank() && leaf != null) {
+                if (cleanPin.isNotBlank()) {
+                    // Pin present => strictly enforced, no insecure fallback,
+                    // and an empty chain can never bypass it.
+                    if (leaf == null) {
+                        throw javax.net.ssl.SSLPeerUnverifiedException("Empty server certificate chain")
+                    }
                     val actual = sha256Hex(leaf.encoded)
                     if (!actual.equals(cleanPin, ignoreCase = true)) {
                         throw javax.net.ssl.SSLPeerUnverifiedException("Pinned SHA-256 mismatch")
@@ -124,8 +137,8 @@ object SniProbe {
 
     suspend fun tcpPing(host: String, port: Int, timeoutMs: Int = 3500): Result<Long> =
         withContext(Dispatchers.IO) {
-            val cleanHost = host.trim()
-            if (cleanHost.isEmpty() || port !in 1..65535) {
+            val cleanHost = host.trim().removeSurrounding("[", "]")
+            if (!TrojanLinkCodec.isValidHost(cleanHost) || port !in 1..65535) {
                 return@withContext Result.failure(IllegalArgumentException("Invalid host or port"))
             }
             val startNs = System.nanoTime()

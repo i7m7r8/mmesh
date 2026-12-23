@@ -11,6 +11,17 @@ import org.json.JSONObject
  * Supports custom SNI completely independent of server IP, certificate SHA-256 pinning,
  * uTLS fingerprint selection, FakeDNS, sniffing, split-tunneling, IPv6, Trojan fallback
  * to the local HTTP server, and mesh subnet (10.66.0.0/24) routing.
+ *
+ * TLS note: current Xray-core (v26.x, incl. pinned AndroidLibXrayLite v26.12.22)
+ * REMOVED `allowInsecure: true` — the core rejects the whole config with
+ * 'The feature "allowInsecure" has been removed and migrated to
+ * "pinnedPeerCertSha256"'. This builder therefore NEVER emits
+ * allowInsecure=true. A known pin is emitted as pinnedPeerCertSha256 with
+ * allowInsecure=false (pin always wins over any insecure flag). With no pin,
+ * TLS is verified normally; the VPN service captures+pins the server cert
+ * (trust-on-first-use) before start when the user enabled allow-insecure.
+ *
+ * All values go through JSONObject, so no field can inject JSON structure.
  */
 object XrayConfigBuilder {
 
@@ -18,6 +29,17 @@ object XrayConfigBuilder {
     const val LOCAL_HTTP_PORT = 10809
     const val LOCAL_API_PORT = 10085
     const val MESH_SUBNET_CIDR = "10.66.0.0/24"
+
+    /** Private/reserved destinations Trojan clients must not pivot into. */
+    private val PRIVATE_RESERVED_CIDRS = listOf(
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+        "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24",
+        "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15",
+        "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
+        "255.255.255.255/32",
+        "::/128", "::1/128", "64:ff9b::/96", "100::/64", "2001:db8::/32",
+        "fc00::/7", "fe80::/10", "ff00::/8"
+    )
 
     fun buildClientConfig(
         profile: ClientProfile,
@@ -31,7 +53,22 @@ object XrayConfigBuilder {
         val targetHost = exitNode?.host?.ifBlank { profile.host } ?: profile.host
         val targetPort = exitNode?.port ?: profile.port
         val targetPassword = exitNode?.password?.ifBlank { profile.password } ?: profile.password
-        val cleanPin = (exitNode?.pinnedCertSha256?.ifBlank { effectivePin } ?: effectivePin).replace(":", "").trim().lowercase()
+        // Exit node: ONLY its own pin applies — a profile/settings pin for a
+        // different server must never be applied to (or bypassed via) the node.
+        val rawPin = if (exitNode != null) exitNode.pinnedCertSha256 else effectivePin
+        val normalizedPin = TrojanLinkCodec.normalizePin(rawPin)
+        // A malformed pin would make the core reject the whole config; drop it
+        // loudly instead of emitting it.
+        val cleanPin = if (TrojanLinkCodec.isValidPin(normalizedPin)) normalizedPin else {
+            if (normalizedPin.isNotEmpty()) {
+                AppLogStore.warn("Xray", "Ignoring malformed certificate pin (not 64 hex chars)")
+            }
+            ""
+        }
+        val rawSni = exitNode?.sni?.ifBlank { effectiveSni } ?: effectiveSni
+        val cleanSni = rawSni.trim().lowercase().takeIf { TrojanLinkCodec.isValidSni(it) }
+            ?: targetHost.trim().lowercase().takeIf { TrojanLinkCodec.isValidSni(it) }
+            ?: "www.cloudflare.com"
 
         val root = JSONObject()
 
@@ -75,7 +112,8 @@ object XrayConfigBuilder {
         if (settings.fakeDnsEnabled) {
             dnsServers.put("fakedns")
         }
-        val remoteDns = settings.remoteDns.trim().ifBlank { "1.1.1.1" }
+        val remoteDns = settings.remoteDns.trim()
+            .takeIf { TrojanLinkCodec.isValidHost(it) } ?: "1.1.1.1"
         dnsServers.put(remoteDns)
         if (remoteDns != "8.8.8.8") dnsServers.put("8.8.8.8")
         root.put(
@@ -138,13 +176,28 @@ object XrayConfigBuilder {
 
         // Exact Trojan outbound with user-typed custom SNI independent of server IP
         val tlsSettings = JSONObject().apply {
-            put("serverName", exitNode?.sni?.ifBlank { effectiveSni } ?: effectiveSni)
-            put("allowInsecure", if (exitNode != null) exitNode.allowInsecure && cleanPin.isBlank() else effectiveAllowInsecure)
-            put("fingerprint", effectiveFingerprint)
+            put("serverName", cleanSni)
+            // NEVER true: current Xray-core rejects allowInsecure=true at load.
+            // Pin present => pinnedPeerCertSha256 enforces the cert; no pin =>
+            // normal verified TLS (TOFU pin capture happens before start when
+            // the user asked for allow-insecure, see SniMeshVpnService).
+            put("allowInsecure", false)
+            put(
+                "fingerprint",
+                effectiveFingerprint.trim().lowercase()
+                    .takeIf { it in setOf("chrome", "firefox", "ios", "random") } ?: "chrome"
+            )
             put("alpn", JSONArray().put("h2").put("http/1.1"))
-            if (cleanPin.isNotBlank()) {
+            if (cleanPin.isNotEmpty()) {
                 put("pinnedPeerCertSha256", cleanPin)
             }
+        }
+        if ((effectiveAllowInsecure || exitNode?.allowInsecure == true) && cleanPin.isEmpty()) {
+            AppLogStore.warn(
+                "Xray",
+                "allowInsecure requested but current Xray-core removed it; " +
+                    "using verified TLS (pin the server cert to connect to a self-signed hub)"
+            )
         }
 
         val proxyOutbound = JSONObject().apply {
@@ -270,7 +323,8 @@ object XrayConfigBuilder {
         keyPath: String,
         meshPeers: List<MeshNode>,
         allowExitTraffic: Boolean,
-        logLevel: String
+        logLevel: String,
+        allowLanAccess: Boolean = false
     ): String {
         val root = JSONObject()
 
@@ -377,7 +431,13 @@ object XrayConfigBuilder {
         root.put("inbounds", inbounds)
 
         val outbounds = JSONArray()
-            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+            .put(
+                JSONObject().apply {
+                    put("tag", "direct")
+                    put("protocol", "freedom")
+                    put("settings", JSONObject().put("domainStrategy", "UseIP"))
+                }
+            )
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
         root.put("outbounds", outbounds)
 
@@ -389,23 +449,57 @@ object XrayConfigBuilder {
                 put("outboundTag", "api")
             }
         )
+        // Mesh subnet first (it is inside 10.0.0.0/8, so it must precede the
+        // private-range block below).
+        rules.put(
+            JSONObject().apply {
+                put("type", "field")
+                put("inboundTag", JSONArray().put("trojan-server"))
+                put("ip", JSONArray().put(MESH_SUBNET_CIDR))
+                put("outboundTag", "direct")
+            }
+        )
         if (!allowExitTraffic) {
             rules.put(
                 JSONObject().apply {
                     put("type", "field")
-                    put("ip", JSONArray().put(MESH_SUBNET_CIDR))
-                    put("outboundTag", "direct")
+                    put("inboundTag", JSONArray().put("trojan-server"))
+                    put("network", "tcp,udp")
+                    put("outboundTag", "block")
+                }
+            )
+        } else if (!allowLanAccess) {
+            // LAN-pivot / SSRF guard: exit clients get the internet, never the
+            // hub's home network, loopback or reserved ranges. Only an
+            // explicit user setting (allowLanAccess) lifts this.
+            val privateIps = JSONArray()
+            PRIVATE_RESERVED_CIDRS.forEach { privateIps.put(it) }
+            rules.put(
+                JSONObject().apply {
+                    put("type", "field")
+                    put("inboundTag", JSONArray().put("trojan-server"))
+                    put("ip", privateIps)
+                    put("outboundTag", "block")
                 }
             )
             rules.put(
                 JSONObject().apply {
                     put("type", "field")
+                    put("inboundTag", JSONArray().put("trojan-server"))
                     put("network", "tcp,udp")
-                    put("outboundTag", "block")
+                    put("outboundTag", "direct")
                 }
             )
         }
-        root.put("routing", JSONObject().put("rules", rules))
+        // IPIfNonMatch: domain targets are resolved before IP rules apply, so
+        // a domain resolving to a private address cannot bypass the block.
+        root.put(
+            "routing",
+            JSONObject().apply {
+                put("domainStrategy", "IPIfNonMatch")
+                put("rules", rules)
+            }
+        )
 
         return root.toString(2)
     }

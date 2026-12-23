@@ -91,12 +91,23 @@ class PortForwardManager(private val context: Context) {
             if (lanIp.isNotBlank()) {
                 val res = upnp.addPortMapping(gw, lanIp, port, port, LEASE_SECONDS)
                 if (res.isSuccess) {
-                    activeGateway = gw
-                    activeExternalPort = port
-                    activeInternalPort = port
-                    activeLanIp = lanIp
-                    activeProtocol = "UPnP-IGD"
-                    mapped = true
+                    // SOAP success alone is not proof. Only claim MAPPED after
+                    // the gateway confirms the exact entry exists; otherwise
+                    // clean up and fall through to NAT-PMP/PCP honestly.
+                    val verified = upnp.verifyPortMapping(gw, port, lanIp, port)
+                    if (verified) {
+                        activeGateway = gw
+                        activeExternalPort = port
+                        activeInternalPort = port
+                        activeLanIp = lanIp
+                        activeProtocol = "UPnP-IGD"
+                        mapped = true
+                    } else {
+                        lastReason = "UPnP accepted AddPortMapping but " +
+                            "GetSpecificPortMappingEntry did not confirm TCP $port -> $lanIp:$port"
+                        AppLogStore.warn("PortForward", lastReason)
+                        upnp.deletePortMapping(gw, port)
+                    }
                 } else {
                     lastReason = res.exceptionOrNull()?.message ?: "UPnP AddPortMapping failed"
                 }
@@ -153,7 +164,9 @@ class PortForwardManager(private val context: Context) {
                 leaseExpiresAtMs = leaseExpiry,
                 statusDetail = when {
                     cgnat -> "CGNAT detected (WAN=${upnpIp ?: "private"}, STUN=${stunIp ?: "unknown"})"
-                    mapped -> "Port $port mapped via $activeProtocol"
+                    mapped && activeProtocol == "UPnP-IGD" ->
+                        "Port $port mapped via UPnP-IGD (verified on gateway)"
+                    mapped -> "Port $port mapped via $activeProtocol (confirmed by gateway response)"
                     else -> lastReason
                 }
             )
@@ -173,8 +186,20 @@ class PortForwardManager(private val context: Context) {
                     "UPnP-IGD" -> {
                         val gw = activeGateway ?: break
                         val res = upnp.addPortMapping(gw, lanIp, port, port, LEASE_SECONDS)
-                        if (res.isSuccess) {
+                        val verified = res.isSuccess && upnp.verifyPortMapping(gw, port, lanIp, port)
+                        if (verified) {
                             _state.update { it.copy(leaseExpiresAtMs = System.currentTimeMillis() + LEASE_SECONDS * 1000L) }
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    phase = PortMappingPhase.FAILED,
+                                    mappedExternalPort = null,
+                                    protocolUsed = null,
+                                    leaseExpiresAtMs = null,
+                                    statusDetail = "UPnP lease renewal could not be verified on gateway"
+                                )
+                            }
+                            break
                         }
                     }
                     "NAT-PMP" -> {

@@ -65,7 +65,7 @@
     <string name="client_sni_probe_ok">TLS OK in %1$d ms (%2$s)</string>
     <string name="client_sni_probe_fail">TLS probe failed: %1$s</string>
     <string name="client_allow_insecure">Allow insecure TLS</string>
-    <string name="client_allow_insecure_warn">Warning: skips certificate chain validation. Keep disabled when a certificate SHA-256 pin is set.</string>
+    <string name="client_allow_insecure_warn">Current Xray-core removed allowInsecure. With no pin, the server certificate is fetched once and pinned (trust on first use); a set SHA-256 pin always wins.</string>
     <string name="client_fingerprint">TLS Fingerprint</string>
     <string name="client_cert_pin">Pinned Certificate SHA-256</string>
     <string name="client_cert_pin_hint">Hex SHA-256 fingerprint (auto-filled from QR/link)</string>
@@ -98,6 +98,8 @@
     <string name="server_auto_start_label">Auto-start Hub Server &amp; Port Forward</string>
     <string name="server_wakelock_label">Keep CPU awake (WakeLock)</string>
     <string name="server_allow_exit_label">Allow exit traffic for mesh clients</string>
+    <string name="server_allow_lan_label">Allow clients to reach my LAN (private IPs)</string>
+    <string name="server_allow_lan_warn">Warning: Trojan clients will be able to reach devices on your home network and other private/reserved addresses. Keep off unless you trust every client.</string>
     <string name="server_cert_section">Self-Signed TLS Certificate</string>
     <string name="server_cert_sha256">SHA-256 Fingerprint</string>
     <string name="server_cert_valid_until">Valid until: %1$s</string>
@@ -141,6 +143,11 @@
     <string name="mesh_hub_badge">Hub</string>
     <string name="mesh_add_node">Add Node</string>
     <string name="mesh_paste_link">Paste trojan:// invite link</string>
+    <string name="mesh_virtual_ip_edit">My virtual IP (10.66.0.x)</string>
+    <string name="mesh_virtual_ip_apply">Apply</string>
+    <string name="mesh_virtual_ip_invalid">Enter a free address in 10.66.0.1-10.66.0.254 that no peer uses.</string>
+    <string name="mesh_last_seen">Last seen: %1$s</string>
+    <string name="mesh_never_seen">Never seen (ping to check)</string>
 
     <!-- Profiles -->
     <string name="profiles_title">Profiles</string>

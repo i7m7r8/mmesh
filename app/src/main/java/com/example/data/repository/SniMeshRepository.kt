@@ -1,5 +1,6 @@
 package io.github.i7m7r8.snimesh.data.repository
 
+import io.github.i7m7r8.snimesh.core.TrojanLinkCodec
 import io.github.i7m7r8.snimesh.data.local.ClientProfileEntity
 import io.github.i7m7r8.snimesh.data.local.MeshNodeDao
 import io.github.i7m7r8.snimesh.data.local.MeshNodeEntity
@@ -56,7 +57,9 @@ class SniMeshRepository(
             port = profile.port,
             encryptedPassword = secureStorage.encrypt(profile.password),
             sni = profile.sni.trim(),
-            allowInsecure = profile.allowInsecure,
+            // Storage invariant: a pin always wins over allow-insecure.
+            allowInsecure = profile.allowInsecure &&
+                TrojanLinkCodec.normalizePin(profile.pinnedCertSha256).isEmpty(),
             fingerprint = profile.fingerprint.value,
             pinnedCertSha256 = profile.pinnedCertSha256.replace(":", "").trim().lowercase(),
             lastLatencyMs = profile.lastLatencyMs,
@@ -87,7 +90,8 @@ class SniMeshRepository(
             encryptedPassword = secureStorage.encrypt(node.password),
             sni = node.sni.trim(),
             pinnedCertSha256 = node.pinnedCertSha256.replace(":", "").trim().lowercase(),
-            allowInsecure = node.allowInsecure,
+            allowInsecure = node.allowInsecure &&
+                TrojanLinkCodec.normalizePin(node.pinnedCertSha256).isEmpty(),
             isHub = node.isHub,
             isExitNode = node.isExitNode,
             isOnline = node.isOnline,
@@ -101,14 +105,19 @@ class SniMeshRepository(
 
     suspend fun getAllMeshNodes(): List<MeshNode> = meshNodeDao.getAll().map { it.toDomain() }
 
-    suspend fun allocateNextMeshIp(): String {
-        val usedOctets = meshNodeDao.getAll()
-            .mapNotNull { it.virtualIp.substringAfterLast(".").toIntOrNull() }
-            .toSet()
+    /**
+     * Next free mesh virtual IP, or null when 10.66.0.0/24 is exhausted.
+     * [excludedIps] must include this device's own virtual IP so a peer is
+     * never assigned the same address. Never returns a duplicate as a
+     * silent fallback.
+     */
+    suspend fun allocateNextMeshIp(excludedIps: Set<String> = emptySet()): String? {
+        val used = meshNodeDao.getAll().map { it.virtualIp.trim() }.toSet() + excludedIps
         for (octet in 2..254) {
-            if (octet !in usedOctets) return "10.66.0.$octet"
+            val candidate = "10.66.0.$octet"
+            if (candidate !in used) return candidate
         }
-        return "10.66.0.2"
+        return null
     }
 
     suspend fun updateMeshNodePing(id: Long, online: Boolean, latencyMs: Long?) {

@@ -188,7 +188,8 @@ class SniMeshServerService : Service() {
             keyPath = certInfo.keyPath,
             meshPeers = meshPeers,
             allowExitTraffic = settings.serverAllowExitTraffic,
-            logLevel = settings.logLevel.xrayValue
+            logLevel = settings.logLevel.xrayValue,
+            allowLanAccess = settings.serverAllowLanAccess
         )
 
         val xrayRes = xrayBridge.startCore(configJson = configJson, tunFd = -1)

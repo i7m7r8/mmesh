@@ -65,7 +65,7 @@
     <string name="client_sni_probe_ok">TLS সফল: %1$d ms (%2$s)</string>
     <string name="client_sni_probe_fail">TLS প্রোব ব্যর্থ: %1$s</string>
     <string name="client_allow_insecure">অনিরাপদ TLS অনুমোদন</string>
-    <string name="client_allow_insecure_warn">সতর্কতা: এটি সার্টিফিকেট যাচাই এড়িয়ে যায়। SHA-256 পিন সেট থাকলে বন্ধ রাখুন।</string>
+    <string name="client_allow_insecure_warn">বর্তমান Xray-core-এ allowInsecure নেই। পিন না থাকলে সার্ভার সার্টিফিকেট একবার এনে পিন করা হবে (প্রথম ব্যবহারে বিশ্বাস); SHA-256 পিন সেট থাকলে সেটিই প্রযোজ্য।</string>
     <string name="client_fingerprint">TLS ফিঙ্গারপ্রিন্ট</string>
     <string name="client_cert_pin">পিন করা সার্টিফিকেট SHA-256</string>
     <string name="client_cert_pin_hint">হেক্স SHA-256 ফিঙ্গারপ্রিন্ট (QR/লিংক থেকে স্বয়ংক্রিয় পূরণ)</string>
@@ -98,6 +98,8 @@
     <string name="server_auto_start_label">হাব সার্ভার ও পোর্ট ফরওয়ার্ড অটো-চালু</string>
     <string name="server_wakelock_label">CPU জাগ্রত রাখুন (WakeLock)</string>
     <string name="server_allow_exit_label">মেশ ক্লায়েন্টদের জন্য এক্সিট ট্রাফিক অনুমোদন</string>
+    <string name="server_allow_lan_label">ক্লায়েন্টদের আমার LAN-এ (প্রাইভেট IP) পৌঁছাতে দিন</string>
+    <string name="server_allow_lan_warn">সতর্কতা: Trojan ক্লায়েন্টরা আপনার হোম নেটওয়ার্কের ডিভাইস ও অন্যান্য প্রাইভেট/সংরক্ষিত ঠিকানায় পৌঁছাতে পারবে। সব ক্লায়েন্টকে বিশ্বাস না করলে বন্ধ রাখুন।</string>
     <string name="server_cert_section">সেল্ফ-সাইন্ড TLS সার্টিফিকেট</string>
     <string name="server_cert_sha256">SHA-256 ফিঙ্গারপ্রিন্ট</string>
     <string name="server_cert_valid_until">মেয়াদ: %1$s</string>
@@ -141,6 +143,11 @@
     <string name="mesh_hub_badge">হাব</string>
     <string name="mesh_add_node">নোড যোগ করুন</string>
     <string name="mesh_paste_link">trojan:// আমন্ত্রণ লিংক পেস্ট করুন</string>
+    <string name="mesh_virtual_ip_edit">আমার ভার্চুয়াল IP (10.66.0.x)</string>
+    <string name="mesh_virtual_ip_apply">প্রয়োগ করুন</string>
+    <string name="mesh_virtual_ip_invalid">10.66.0.1-10.66.0.254 এর মধ্যে এমন ফাঁকা ঠিকানা দিন যা কোনো পিয়ার ব্যবহার করে না।</string>
+    <string name="mesh_last_seen">শেষ দেখা: %1$s</string>
+    <string name="mesh_never_seen">কখনো দেখা যায়নি (পিং করে দেখুন)</string>
 
     <!-- Profiles -->
     <string name="profiles_title">প্রোফাইল</string>

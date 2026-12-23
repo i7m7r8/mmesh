@@ -106,7 +106,33 @@ class UpnpIgdClient(private val context: Context) {
         }
     }
 
+    /**
+     * SSDP responses are untrusted LAN input: only fetch device descriptions
+     * and SOAP control URLs on private/link-local IPv4 literals over HTTP,
+     * never an attacker-chosen public URL (SSRF guard).
+     */
+    private fun isPrivateHttpUrl(raw: String): Boolean {
+        return try {
+            val url = URL(raw)
+            if (!url.protocol.equals("http", ignoreCase = true)) return false
+            val parts = url.host.split(".")
+            if (parts.size != 4) return false
+            val octets = parts.map { it.toIntOrNull() ?: return false }
+            if (octets.any { it !in 0..255 }) return false
+            octets[0] == 10 || octets[0] == 127 ||
+                (octets[0] == 172 && octets[1] in 16..31) ||
+                (octets[0] == 192 && octets[1] == 168) ||
+                (octets[0] == 169 && octets[1] == 254)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun parseGatewayDescription(locationUrl: String): UpnpGateway? {
+        if (!isPrivateHttpUrl(locationUrl)) {
+            AppLogStore.debug("UPnP", "Ignoring non-private gateway description URL")
+            return null
+        }
         return try {
             val base = URL(locationUrl)
             val conn = (base.openConnection() as HttpURLConnection).apply {
@@ -156,9 +182,11 @@ class UpnpIgdClient(private val context: Context) {
                             inService = false
                             val isWan = serviceType.contains("WANIPConnection", true) ||
                                 serviceType.contains("WANPPPConnection", true)
-                            if (isWan && controlUrl.isNotBlank()) {
+                            val serviceTypeSafe = serviceType.matches(Regex("[A-Za-z0-9:._-]+"))
+                            if (isWan && serviceTypeSafe && controlUrl.isNotBlank()) {
                                 val resolvedBase = if (urlBase.isNotBlank()) URL(urlBase) else base
                                 val resolvedControl = URL(resolvedBase, controlUrl).toString()
+                                if (!isPrivateHttpUrl(resolvedControl)) return null
                                 return UpnpGateway(
                                     controlUrl = resolvedControl,
                                     serviceType = serviceType,
@@ -220,6 +248,50 @@ class UpnpIgdClient(private val context: Context) {
         }
     }
 
+    /**
+     * Verifies a mapping actually exists on the gateway and points at the
+     * expected internal client/port via GetSpecificPortMappingEntry.
+     * AddPortMapping returning SOAP success alone is NOT proof: some routers
+     * accept and silently drop, conflict, or map elsewhere.
+     */
+    suspend fun verifyPortMapping(
+        gateway: UpnpGateway,
+        externalPort: Int,
+        expectedInternalIp: String,
+        expectedInternalPort: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        val params = linkedMapOf(
+            "NewRemoteHost" to "",
+            "NewExternalPort" to externalPort.toString(),
+            "NewProtocol" to "TCP"
+        )
+        val body = soapEnvelope(gateway.serviceType, "GetSpecificPortMappingEntry", params)
+        val resp = sendSoap(gateway, "GetSpecificPortMappingEntry", body)
+        if (resp == null || resp.contains("UPnPError")) {
+            AppLogStore.warn("UPnP", "Mapping verification failed: no entry for TCP $externalPort")
+            return@withContext false
+        }
+        val internalClient = extractXmlValue(resp, "NewInternalClient")?.trim()
+        val internalPort = extractXmlValue(resp, "NewInternalPort")?.trim()?.toIntOrNull()
+        val enabled = extractXmlValue(resp, "NewEnabled")?.trim()
+        val ok = internalClient == expectedInternalIp &&
+            internalPort == expectedInternalPort &&
+            (enabled == "1" || enabled.equals("true", ignoreCase = true))
+        if (ok) {
+            AppLogStore.info(
+                "UPnP",
+                "Verified mapping TCP $externalPort -> $internalClient:$internalPort (GetSpecificPortMappingEntry)"
+            )
+        } else {
+            AppLogStore.warn(
+                "UPnP",
+                "Mapping verification mismatch: gateway has $internalClient:$internalPort enabled=$enabled, " +
+                    "expected $expectedInternalIp:$expectedInternalPort"
+            )
+        }
+        ok
+    }
+
     suspend fun deletePortMapping(gateway: UpnpGateway, externalPort: Int): Boolean =
         withContext(Dispatchers.IO) {
             val params = linkedMapOf(
@@ -234,8 +306,15 @@ class UpnpIgdClient(private val context: Context) {
             ok
         }
 
+    private fun xmlEscape(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+
     private fun soapEnvelope(serviceType: String, action: String, params: Map<String, String>): String {
-        val inner = params.entries.joinToString("") { (k, v) -> "<$k>$v</$k>" }
+        val inner = params.entries.joinToString("") { (k, v) -> "<$k>${xmlEscape(v)}</$k>" }
         return """<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
   <s:Body>

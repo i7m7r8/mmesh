@@ -50,8 +50,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import io.github.i7m7r8.snimesh.R
-import io.github.i7m7r8.snimesh.service.SniMeshVpnService
+import io.github.i7m7r8.snimesh.core.TrojanLinkCodec
 import io.github.i7m7r8.snimesh.ui.SniMeshViewModel
 import io.github.i7m7r8.snimesh.ui.components.EmptyStateBox
 import io.github.i7m7r8.snimesh.ui.components.QrDisplayDialog
@@ -135,6 +137,52 @@ fun MeshScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     )
+                    Spacer(Modifier.height(10.dp))
+                    var virtualIpText by remember(settings.myVirtualIp) {
+                        mutableStateOf(settings.myVirtualIp)
+                    }
+                    var virtualIpError by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = virtualIpText,
+                            onValueChange = {
+                                virtualIpText = it
+                                virtualIpError = false
+                            },
+                            label = { Text(stringResource(R.string.mesh_virtual_ip_edit)) },
+                            singleLine = true,
+                            isError = virtualIpError,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Button(
+                            onClick = {
+                                val candidate = virtualIpText.trim()
+                                val takenByPeer = meshNodes.any { it.virtualIp == candidate }
+                                if (TrojanLinkCodec.isValidMeshIp(candidate) && !takenByPeer) {
+                                    viewModel.updateSettings { it.copy(myVirtualIp = candidate) }
+                                } else {
+                                    virtualIpError = true
+                                }
+                            },
+                            enabled = virtualIpText.trim() != settings.myVirtualIp
+                        ) {
+                            Text(stringResource(R.string.mesh_virtual_ip_apply))
+                        }
+                    }
+                    if (virtualIpError) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.mesh_virtual_ip_invalid),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "UUID: $myUuid",
@@ -269,7 +317,10 @@ fun MeshScreen(
                                 ) {
                                     StatusPill(
                                         label = when (node.isOnline) {
-                                            true -> "${stringResource(R.string.status_online)} (${node.latencyMs ?: 0} ms)"
+                                            // Only show a latency that was actually measured.
+                                            true -> node.latencyMs?.let {
+                                                "${stringResource(R.string.status_online)} ($it ms)"
+                                            } ?: stringResource(R.string.status_online)
                                             false -> stringResource(R.string.status_offline)
                                             null -> stringResource(R.string.status_unknown)
                                         },
@@ -280,9 +331,20 @@ fun MeshScreen(
                                             null -> MaterialTheme.colorScheme.onSurfaceVariant
                                         }
                                     )
+                                    // Per-node byte counters are not measured by the
+                                    // core, so they are not displayed as stats.
+                                    // Last-seen comes from real ping results only.
                                     Text(
-                                        text = "${SniMeshVpnService.formatBytes(node.uploadBytes)} / ${SniMeshVpnService.formatBytes(node.downloadBytes)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                                        text = node.lastSeenAt?.let { seenAt ->
+                                            stringResource(
+                                                R.string.mesh_last_seen,
+                                                java.text.SimpleDateFormat(
+                                                    "yyyy-MM-dd HH:mm",
+                                                    java.util.Locale.US
+                                                ).format(java.util.Date(seenAt))
+                                            )
+                                        } ?: stringResource(R.string.mesh_never_seen),
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }

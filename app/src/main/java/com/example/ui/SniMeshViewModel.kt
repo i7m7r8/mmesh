@@ -169,9 +169,17 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
     fun setLanguage(lang: AppLanguage) = updateSettings { it.copy(language = lang) }
     fun setLogLevel(level: LogLevel) = updateSettings { it.copy(logLevel = level) }
     fun setCustomSni(sni: String) = updateSettings { it.copy(customSni = sni) }
-    fun setAllowInsecure(allow: Boolean) = updateSettings { it.copy(allowInsecure = allow) }
+    fun setAllowInsecure(allow: Boolean) = updateSettings {
+        // A set pin always wins; insecure can never be armed alongside it.
+        it.copy(allowInsecure = allow && TrojanLinkCodec.normalizePin(it.pinnedCertSha256).isEmpty())
+    }
     fun setFingerprint(fp: TlsFingerprint) = updateSettings { it.copy(fingerprint = fp) }
-    fun setPinnedCertSha256(pin: String) = updateSettings { it.copy(pinnedCertSha256 = pin) }
+    fun setPinnedCertSha256(pin: String) = updateSettings {
+        it.copy(
+            pinnedCertSha256 = pin,
+            allowInsecure = it.allowInsecure && TrojanLinkCodec.normalizePin(pin).isEmpty()
+        )
+    }
     fun setSplitTunnel(enabled: Boolean) = updateSettings { it.copy(splitTunnelEnabled = enabled) }
     fun setRemoteDns(dns: String) = updateSettings { it.copy(remoteDns = dns) }
     fun setFakeDns(enabled: Boolean) = updateSettings { it.copy(fakeDnsEnabled = enabled) }
@@ -243,12 +251,16 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             _isProbingSni.value = true
+            val expectedPin = TrojanLinkCodec.normalizePin(currentSettings.pinnedCertSha256)
+                .ifBlank { TrojanLinkCodec.normalizePin(activeProfile?.pinnedCertSha256.orEmpty()) }
             val result = SniProbe.probeTls(
                 host = host,
                 port = port,
                 customSni = sni.ifBlank { host },
-                expectedPinSha256 = currentSettings.pinnedCertSha256,
-                allowInsecure = currentSettings.allowInsecure || currentSettings.pinnedCertSha256.isBlank()
+                expectedPinSha256 = expectedPin,
+                // Pin wins; insecure probing only when the user enabled it
+                // AND no pin exists. Never silently insecure by default.
+                allowInsecure = currentSettings.allowInsecure && expectedPin.isEmpty()
             )
             _sniProbeResult.value = result
             _isProbingSni.value = false
@@ -350,7 +362,7 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
             host = ip,
             port = pf.mappedExternalPort ?: s.serverPort,
             sni = s.serverShareSni.ifBlank { "www.cloudflare.com" },
-            allowInsecure = !includeMeshMetadata || pin.isBlank(),
+            allowInsecure = pin.isBlank(),
             certSha256 = pin,
             label = "SniMesh",
             meshVirtualIp = if (includeMeshMetadata) s.myVirtualIp else null,
@@ -369,7 +381,9 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
                     current.copy(
                         activeProfileId = id,
                         customSni = profile.sni.ifBlank { current.customSni },
-                        pinnedCertSha256 = profile.pinnedCertSha256.ifBlank { current.pinnedCertSha256 },
+                        // Exact sync: a stale pin from another profile must
+                        // never be applied to this one.
+                        pinnedCertSha256 = profile.pinnedCertSha256,
                         allowInsecure = if (profile.pinnedCertSha256.isNotBlank()) false else profile.allowInsecure,
                         fingerprint = profile.fingerprint
                     )
@@ -445,13 +459,53 @@ class SniMeshViewModel(application: Application) : AndroidViewModel(application)
 
     fun importMeshNodeFromLink(raw: String, onResult: (Result<MeshNode>) -> Unit = {}) {
         viewModelScope.launch(Dispatchers.IO) {
-            val nextIp = repository.allocateNextMeshIp()
-            val parsed = TrojanLinkCodec.parseMeshNode(raw, nextIp)
-            parsed.onSuccess { node ->
-                repository.saveMeshNode(node)
-                AppLogStore.info("Mesh", "Added peer ${node.name} (${node.virtualIp})")
-            }
-            withContext(Dispatchers.Main) { onResult(parsed) }
+            val currentSettings = settingsRepo.settingsFlow.first()
+            val existing = repository.getAllMeshNodes()
+            // Distinct virtual IPs: never collide with this device or a peer.
+            val nextIp = repository.allocateNextMeshIp(setOf(currentSettings.myVirtualIp))
+            val parsed = TrojanLinkCodec.parseMeshNode(raw, nextIp ?: "10.66.0.1")
+            val result: Result<MeshNode> = parsed.fold(
+                onSuccess = { node ->
+                    val samePeer = existing.firstOrNull {
+                        it.host.equals(node.host, ignoreCase = true) && it.port == node.port
+                    }
+                    val ipTaken = node.virtualIp == currentSettings.myVirtualIp ||
+                        existing.any { it.virtualIp == node.virtualIp && it.id != samePeer?.id }
+                    val needsReassign = ipTaken || (!raw.contains("meshIp=") && nextIp == null)
+                    when {
+                        samePeer != null -> {
+                            val updated = node.copy(
+                                id = samePeer.id,
+                                nodeUuid = samePeer.nodeUuid,
+                                virtualIp = samePeer.virtualIp,
+                                isHub = samePeer.virtualIp == "10.66.0.1"
+                            )
+                            repository.saveMeshNode(updated)
+                            AppLogStore.info("Mesh", "Updated peer ${updated.name} (${updated.virtualIp})")
+                            Result.success(updated)
+                        }
+                        needsReassign && nextIp == null -> Result.failure(
+                            IllegalStateException("Mesh subnet 10.66.0.0/24 is full; no free virtual IP")
+                        )
+                        needsReassign -> {
+                            val reassigned = node.copy(virtualIp = nextIp!!, isHub = false)
+                            repository.saveMeshNode(reassigned)
+                            AppLogStore.info(
+                                "Mesh",
+                                "Added peer ${reassigned.name} (${reassigned.virtualIp}, reassigned to avoid IP collision)"
+                            )
+                            Result.success(reassigned)
+                        }
+                        else -> {
+                            repository.saveMeshNode(node)
+                            AppLogStore.info("Mesh", "Added peer ${node.name} (${node.virtualIp})")
+                            Result.success(node)
+                        }
+                    }
+                },
+                onFailure = { Result.failure(it) }
+            )
+            withContext(Dispatchers.Main) { onResult(result) }
         }
     }
 

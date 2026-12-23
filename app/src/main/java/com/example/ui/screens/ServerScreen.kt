@@ -232,6 +232,20 @@ fun ServerScreen(
                             viewModel.updateSettings { it.copy(serverAllowExitTraffic = checked) }
                         }
                     )
+                    SettingSwitchRow(
+                        title = stringResource(R.string.server_allow_lan_label),
+                        checked = settings.serverAllowLanAccess,
+                        onCheckedChange = { checked ->
+                            viewModel.updateSettings { it.copy(serverAllowLanAccess = checked) }
+                        }
+                    )
+                    if (settings.serverAllowLanAccess) {
+                        Text(
+                            text = stringResource(R.string.server_allow_lan_warn),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
 
                     if (!serverState.lastError.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
